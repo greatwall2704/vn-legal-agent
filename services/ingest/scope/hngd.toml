@@ -1,0 +1,134 @@
+ma = "hngd"
+ten = "Hôn nhân và gia đình"
+linh_vuc = "hon_nhan_gia_dinh"
+# Keywords in the sitemap URL slug used to detect documents newer than the dataset snapshot
+tu_khoa_slug = ["hon-nhan-va-gia-dinh", "ho-tich", "mang-thai-ho", "ho-tro-sinh-san", "ket-hon", "ly-hon"]
+
+[[van_ban]]
+vbpl_id = "36870"
+so_hieu = "52/2014/QH13"
+vai_tro = "luat_goc"
+ten_ngan = "Luật Hôn nhân và gia đình 2014"
+
+[[van_ban]]
+vbpl_id = "47412"
+so_hieu = "126/2014/NĐ-CP"
+vai_tro = "huong_dan"
+ten_ngan = "Nghị định 126/2014/NĐ-CP"
+da_xac_minh_dieu = true    # Project owner verified on 27/11/2026: effect B (NĐ 123/2015); the Lược đồ (schema) tab has nothing more
+
+[[van_ban]]
+vbpl_id = "97615"
+so_hieu = "01/2016/TTLT-TANDTC-VKSNDTC-BTP"
+vai_tro = "huong_dan"
+ten_ngan = "Thông tư liên tịch 01/2016/TTLT-TANDTC-VKSNDTC-BTP"
+
+[[van_ban]]
+vbpl_id = "179714"
+so_hieu = "207/2025/NĐ-CP"
+vai_tro = "huong_dan"
+ten_ngan = "Nghị định 207/2025/NĐ-CP"
+
+[[van_ban]]
+vbpl_id = "181195"
+so_hieu = "38/2025/TT-BYT"
+vai_tro = "huong_dan"
+ten_ngan = "Thông tư 38/2025/TT-BYT"
+ghi_chu = "Hướng dẫn NĐ 207/2025. Chủ dự án chọn đưa vào ngày 27/11/2026"
+
+[[van_ban]]
+vbpl_id = "178265"
+so_hieu = "120/2025/NĐ-CP"
+vai_tro = "lien_quan"
+ten_ngan = "Nghị định 120/2025/NĐ-CP"
+da_xac_minh_dieu = true    # Project owner verified on 27/11/2026: effect D (NĐ 280/2025); the Lược đồ (schema) tab has nothing more
+ghi_chu = "Phân định thẩm quyền chính quyền địa phương 2 cấp (Bộ Tư pháp). Chủ dự án chọn đưa vào ngày 27/11/2026"
+
+[[van_ban]]
+vbpl_id = "132220"
+so_hieu = "34/2017/TT-BYT"
+vai_tro = "huong_dan"
+ten_ngan = "Thông tư 34/2017/TT-BYT"
+ghi_chu = "Chủ dự án chọn đưa vào ngày 27/11/2026"
+
+# NĐ 123/2015/NĐ-CP (vbpl 92897, civil status / hộ tịch) is TEMPORARILY removed from scope on 27/11/2026: it is amended or repealed
+# in part by 5 documents (87/2020, 104/2022, 07/2025, 18/2026), and verifying it at Điều level is too heavy for P1. Kept for a later expansion wave.
+
+# Effects at Điều level — ONLY the project owner fills these in after a manual check (P1.2). Template (NOT real data):
+# [[tac_dong_dieu]]
+# van_ban_bi_tac_dong = "47412"
+# van_ban_tac_dong = "<vbpl_id>"
+# loai_quan_he = "bai_bo"          # one value from EFFECT_TYPES
+# dieu = ["<Điều number>"]
+# trang_thai_dieu = "het_hieu_luc" # het_hieu_luc | da_sua_doi | ngung_hieu_luc
+# ghi_chu = "Checked the Lược đồ tab on ..."
+
+# =====================================================================================================
+# DIEU-LEVEL EFFECTS — drafted by Claude on 27/11/2026 from the VERBATIM text of the effect-making documents on vbpl.vn;
+# THE PROJECT OWNER CONFIRMED ALL 4 PROPOSALS (A–D) AS CORRECT ON 27/11/2026. Activated.
+# The Lược đồ tab of NĐ 126/2014 and NĐ 120/2025 was checked (27/11/2026): no other effect-making document -> da_xac_minh_dieu = true.
+# =====================================================================================================
+
+# (A) Law 52/2014 <- Law 81/2025/QH15 (vbpl 179416). Verbatim: "13. Thay thế cụm từ "Tòa án nhân dân
+#     cấp huyện" bằng cụm từ "Tòa án nhân dân khu vực" tại khoản 3 Điều 123 của Luật Hôn nhân và gia đình số 52/2014/QH13."
+[[tac_dong_dieu]]
+van_ban_bi_tac_dong = "36870"
+van_ban_tac_dong = "179416"
+loai_quan_he = "sua_doi"
+dieu = ["123"]
+trang_thai_dieu = "da_sua_doi"
+ghi_chu = "Khoản 3: thay 'TAND cấp huyện' bằng 'TAND khu vực' (Luật 81/2025/QH15). Chủ dự án xác nhận đúng ngày 27/11/2026"
+
+# (B1) NĐ 126/2014 <- NĐ 123/2015 (vbpl 92897), Điều 45 khoản 2 điểm đ. Verbatim: "Bãi bỏ các văn bản quy phạm
+#      pháp luật và các điều khoản sau đây: ... đ) Từ Mục 1 đến Mục 6 Chương III gồm các điều từ Điều 19 đến Điều 50
+#      và Điểm a Khoản 1 Điều 63 của Nghị định số 126/2014/NĐ-CP ..."
+[[tac_dong_dieu]]
+van_ban_bi_tac_dong = "47412"
+van_ban_tac_dong = "92897"
+loai_quan_he = "bai_bo"
+dieu = ["19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34",
+        "35","36","37","38","39","40","41","42","43","44","45","46","47","48","49","50"]
+trang_thai_dieu = "het_hieu_luc"
+ghi_chu = "Bãi bỏ Mục 1–6 Chương III (NĐ 123/2015, Điều 45 khoản 2 điểm đ). Chủ dự án xác nhận đúng ngày 27/11/2026"
+
+# (B2) NĐ 126/2014 Điều 63 <- NĐ 123/2015: repeals point a of clause 1 (Điều 45 clause 2 point đ) and amends clause 2. Verbatim: "3. Sửa đổi Khoản 2
+#      Điều 63 của Nghị định số 126/2014/NĐ-CP ... như sau: "2. Sở Tư pháp giúp Ủy ban nhân dân cấp tỉnh ...""
+[[tac_dong_dieu]]
+van_ban_bi_tac_dong = "47412"
+van_ban_tac_dong = "92897"
+loai_quan_he = "sua_doi"
+dieu = ["63"]
+trang_thai_dieu = "da_sua_doi"
+ghi_chu = "Bãi bỏ điểm a khoản 1, sửa đổi khoản 2 (NĐ 123/2015, Điều 45). Chủ dự án xác nhận đúng ngày 27/11/2026"
+# --> If the Lược đồ tab of NĐ 126 has no other effect-making document: set da_xac_minh_dieu = true on the 47412 block.
+
+# (C) TT 34/2017 <- TT 30/2019/TT-BYT (vbpl 141539). Verbatim Điều 1: "1. Sửa đổi khoản 2 Điều 2 ... 2. Sửa đổi
+#     khoản 3 Điều 2 ... 3. Bổ sung Điều 10 ..."; Điều 2 khoản 2: "Bãi bỏ khoản 2, khoản 3 Điều 2 Thông tư số 34/2017/TT-BYT".
+#     NOTE: the document both amends and repeals clauses 2 and 3 of Điều 2 — the project owner must read it carefully before deciding.
+#     The newly added Điều 10 is NOT in the verbatim text of TT 34/2017, so the DB will not have Điều 10 (known limitation).
+[[tac_dong_dieu]]
+van_ban_bi_tac_dong = "132220"
+van_ban_tac_dong = "141539"
+loai_quan_he = "sua_doi"
+dieu = ["2"]
+trang_thai_dieu = "da_sua_doi"
+ghi_chu = "Khoản 2, 3 Điều 2 bị sửa đổi/bãi bỏ bởi TT 30/2019/TT-BYT. Chủ dự án xác nhận đúng ngày 27/11/2026"
+
+# (D) NĐ 120/2025 <- NĐ 280/2025/NĐ-CP (vbpl 185124), Điều 3 khoản 2 điểm b. Verbatim: "Bãi bỏ các quy định có
+#     liên quan sau đây: ... b) Các Điều 13, 14, 15, 16, 17 và khoản 2 Điều 24 của Nghị định số 120/2025/NĐ-CP ..."
+[[tac_dong_dieu]]
+van_ban_bi_tac_dong = "178265"
+van_ban_tac_dong = "185124"
+loai_quan_he = "bai_bo"
+dieu = ["13","14","15","16","17"]
+trang_thai_dieu = "het_hieu_luc"
+ghi_chu = "Bãi bỏ bởi NĐ 280/2025/NĐ-CP, Điều 3 khoản 2 điểm b (hiệu lực 01/11/2025). Chủ dự án xác nhận đúng ngày 27/11/2026"
+#
+[[tac_dong_dieu]]
+van_ban_bi_tac_dong = "178265"
+van_ban_tac_dong = "185124"
+loai_quan_he = "bai_bo"
+dieu = ["24"]
+trang_thai_dieu = "da_sua_doi"
+ghi_chu = "Khoản 2 bị bãi bỏ bởi NĐ 280/2025/NĐ-CP. Chủ dự án xác nhận đúng ngày 27/11/2026"
+# --> If the Lược đồ tab of NĐ 120 has no other effect-making document: set da_xac_minh_dieu = true on the 178265 block.

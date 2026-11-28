@@ -1,0 +1,209 @@
+name: vn-legal-agent
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.1
+    ports:
+      - "127.0.0.1:6333:6333" # REST API + dashboard: http://localhost:6333/dashboard
+      - "127.0.0.1:6334:6334" # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  api:
+    build: ./services/api
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDER_URL: http://embedder:8001
+      DATA_DIR: /data
+      EVAL_DIR: /eval
+      # Bind mounts from Windows do not emit file change events -> use polling so --reload works
+      WATCHFILES_FORCE_POLLING: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./services/api:/app
+      - ./eval:/eval:ro
+      - ./data:/data
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      embedder:
+        condition: service_started
+
+  embedder:
+    build: ./services/embedder
+    environment:
+      EMBEDDER_TORCH_THREADS: ${EMBEDDER_TORCH_THREADS:-4}
+      EMBEDDER_BATCH_SIZE: ${EMBEDDER_BATCH_SIZE:-8}
+      EMBEDDER_LOAD_RERANKER: ${EMBEDDER_LOAD_RERANKER:-true}
+      OMP_NUM_THREADS: ${EMBEDDER_TORCH_THREADS:-4}
+      MKL_NUM_THREADS: ${EMBEDDER_TORCH_THREADS:-4}
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - hf_models:/models
+      - ./services/embedder:/app      # after editing code, run `docker compose restart embedder` (no --reload: loading models is slow)
+    mem_limit: 10g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5).status == 200 else 1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+
+  ui:
+    build: ./services/ui
+    environment:
+      API_INTERNAL_URL: http://api:8000     # server side only; do NOT use env_file .env (the Gemini key must not enter the ui container)
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+
+  ui-dev:                                   # optional: edit the UI with hot reload (docker compose --profile dev up ui-dev)
+    image: node:26.13.1-bookworm-slim
+    profiles: ["dev"]
+    working_dir: /app
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      WATCHPACK_POLLING: "true"             # Windows bind mounts do not emit file change events
+    volumes:
+      - ./services/ui:/app
+      - ui_node_modules:/app/node_modules
+    command: sh -c "npm ci && npx next dev -H 0.0.0.0 -p 3000"
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      api:
+        condition: service_started
+
+  ingest:
+    build: ./services/ingest
+    profiles: ["tools"]       # does not run with `docker compose up`; call it with `docker compose run --rm ingest <command>`
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DATA_DIR: /data
+      EVAL_DIR: /eval
+    volumes:
+      - ./services/ingest:/app
+      - ./data:/data
+      - ./eval:/eval
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # --- e2e suite (profile tools, no published ports). Run: docker compose --profile tools run --rm e2e ---
+  # api-e2e: same api code, shares the real Postgres/Qdrant/embedder, but the LLM is a fake provider (does not call Gemini).
+  api-e2e:
+    build: ./services/api
+    profiles: ["tools"]
+    env_file: .env
+    environment:
+      LLM_PROVIDER: fake                    # overrides .env: deterministic fake provider (D-18)
+      # The fake provider still goes through the counter: RPD/RPM are raised so repeated runs do not run out of quota. The real quota is unchanged.
+      LLM_RPD: gemini-4-hydrogen:1000,gemini-3.6-flash:1000,gemini-3.8-flash:1000,gemini-3.5-flash-lite:1000
+      LLM_RPM: gemini-4-hydrogen:1000,gemini-3.6-flash:1000,gemini-3.8-flash:1000,gemini-3.5-flash-lite:1000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDER_URL: http://embedder:8001
+      DATA_DIR: /data
+      EVAL_DIR: /eval
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      embedder:
+        condition: service_started
+
+  # api-e2e-het-luot: like api-e2e but RPD of every answer model is 0, to check the out-of-quota notice (e2e section 4).
+  api-e2e-het-luot:
+    build: ./services/api
+    profiles: ["tools"]
+    env_file: .env
+    environment:
+      LLM_PROVIDER: fake
+      LLM_RPD: gemini-4-hydrogen:0,gemini-3.6-flash:0,gemini-3.8-flash:0,gemini-3.5-flash-lite:500
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDER_URL: http://embedder:8001
+      DATA_DIR: /data
+      EVAL_DIR: /eval
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      embedder:
+        condition: service_started
+
+  ui-e2e:
+    build: ./services/ui
+    profiles: ["tools"]
+    environment:
+      API_INTERNAL_URL: http://api-e2e:8000
+    depends_on:
+      api-e2e:
+        condition: service_started
+
+  ui-e2e-het-luot:
+    build: ./services/ui
+    profiles: ["tools"]
+    environment:
+      API_INTERNAL_URL: http://api-e2e-het-luot:8000
+    depends_on:
+      api-e2e-het-luot:
+        condition: service_started
+
+  e2e:
+    # The Playwright image must match exactly the @playwright/test version in services/ui/package.json (1.65.1)
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: ["tools"]
+    working_dir: /work
+    shm_size: "1gb"
+    environment:
+      E2E_BASE_URL: http://ui-e2e:3000
+      E2E_HET_LUOT_URL: http://ui-e2e-het-luot:3000
+    volumes:
+      - ./services/ui:/work
+      - e2e_node_modules:/work/node_modules
+    command: sh -c "npm ci && npx playwright test"
+    depends_on:
+      ui-e2e:
+        condition: service_started
+      ui-e2e-het-luot:
+        condition: service_started
+
+volumes:
+  pgdata:
+  qdrant_data:
+  hf_models:
+  ui_node_modules:
+  e2e_node_modules:

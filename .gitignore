@@ -1,0 +1,36 @@
+# Secrets
+.env
+
+# Crawled / processed data and model cache (large, reproducible)
+data/
+models/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# UI sketches from brainstorming
+.superpowers/
+
+# Screenshots and logs from Playwright MCP during manual testing
+.playwright-mcp/
+
+# Personal Claude Code configuration of this machine
+.claude/settings.local.json
+
+# ui service (Next.js)
+services/ui/node_modules/
+services/ui/.next/
+services/ui/test-results/
+services/ui/playwright-report/
