@@ -22,14 +22,25 @@ Everything runs for free, in Docker, on a machine without a GPU.
 ## Requirements
 
 - Docker Desktop (WSL2 backend), opened before running any command
-- (From P3) A free Gemini API key: https://aistudio.google.com/apikey
+- Free API keys for real answers:
+  - Gemini (`GEMINI_API_KEY`): https://aistudio.google.com/apikey
+  - Groq (`GROQ_API_KEY`), for the main answer model `openai/gpt-oss-120b`: https://console.groq.com/keys
 
 ## First run
 
 ```powershell
 cd D:\projects\vn-legal-agent
-copy .env.example .env        # then edit POSTGRES_PASSWORD (and GEMINI_API_KEY when needed)
+copy .env.example .env        # then edit POSTGRES_PASSWORD, GEMINI_API_KEY, GROQ_API_KEY
 docker compose up -d --build
+```
+
+Load the marriage-and-family data on a fresh database (the crawl is deliberately slow, ≥ 2 s per request):
+
+```powershell
+docker compose run --rm ingest db-upgrade          # Alembic migrations (also needed after pulling new migrations)
+docker compose run --rm ingest crawl --scope hngd  # download source pages from vbpl.vn into data/raw
+docker compose run --rm ingest load --scope hngd   # parse and load into Postgres
+docker compose exec api python -m app.cli index    # embed chunks into Qdrant
 ```
 
 Check:
@@ -53,9 +64,9 @@ docker compose up -d --build api  # rebuild the API after changing requirements.
 
 Code in `services/api/app/` is mounted into the container and reloads automatically when a file is saved.
 
-## Web UI (Tra cứu, Lookup mode)
+## Web UI
 
-Open a browser at **http://127.0.0.1:3000** after `docker compose up -d --build`. The page has three columns: history, the Q&A panel, technical details. A `GEMINI_API_KEY` in `.env` is required for real answers.
+Open a browser at **http://127.0.0.1:3000** after `docker compose up -d --build`. The page has three columns: history, the Q&A panel, technical details. Every question goes through one flow (D-26): **Tra cứu** (Lookup) finds the relevant Điều, then **Phân tích** (Analysis) extracts the facts, identifies the legal issues and answers with citations, by case when facts are missing. Follow-up questions in the same conversation are supported. The API keys in `.env` are required for real answers.
 
 Edit the UI with hot reload:
 
@@ -69,7 +80,7 @@ docker compose --profile dev up ui-dev     # http://127.0.0.1:3001
 docker compose run --rm --no-deps api pytest -q                     # api unit tests
 docker compose exec api pytest -q -m db                             # tests that need a running Postgres
 docker compose run --rm --no-deps --entrypoint pytest ingest -q    # ingest unit tests
-docker compose --profile tools run --rm e2e                         # Playwright end-to-end (fake provider, no Gemini calls)
+docker compose --profile tools run --rm e2e                         # Playwright end-to-end (fake provider, no LLM calls)
 ```
 
 The `e2e` command additionally starts `api-e2e`, `ui-e2e` and `ui-e2e-het-luot` (no published ports), sharing the real Postgres and embedder. Each test deletes the history entries it creates.
@@ -82,15 +93,13 @@ vn-legal-agent/
 ├── docker-compose.yml
 ├── .env.example
 ├── docs/                   # project documentation (see the table above)
-└── services/
-    └── api/                # FastAPI: RAG + agent
-        ├── Dockerfile
-        ├── requirements.txt
-        └── app/
-            ├── config.py
-            └── main.py
+└── services/               # each has its own Dockerfile and requirements
+    ├── api/                # FastAPI: /ask SSE, retrieval, LLM chains, analysis stage (app/agent, LangGraph)
+    ├── embedder/           # bge-m3 embeddings + reranker on CPU (port 8001)
+    ├── ingest/             # crawl vbpl.vn, parse, load Postgres, Alembic migrations
+    └── ui/                 # Next.js chat UI (port 3000)
 ```
 
 ## Status
 
-P0 (infrastructure) ✅. Working on P1 (Hôn nhân & gia đình, marriage & family data). Details in [docs/roadmap.md](docs/roadmap.md).
+P0–P3 built (data, hybrid search, web UI with multi-turn conversations); the evaluation set and end-to-end evaluation (P2.4, P3.5) are still open. P4: the one-flow lookup-then-analysis is built and checked on real questions; grading on VLegal-Bench cases is next. Only the Hôn nhân & gia đình (marriage & family) domain is loaded so far. Details in [docs/roadmap.md](docs/roadmap.md).
