@@ -84,14 +84,15 @@ def make_chains(settings: Settings) -> tuple[FallbackChain, FallbackChain]:
     return viet_lai, soan
 
 def make_analysis_chains(settings: Settings) -> tuple[FallbackChain, FallbackChain]:
-    """Return `(facts_chain, issues_chain)` for the case-analysis agent: facts use the light model, issues use the answer model first."""
+    """Return `(facts_chain, issues_chain)` for the case-analysis agent: facts use the light model then the answer model (flash-lite often 503s), issues use the answer model first."""
     provider = make_provider(settings)
     ledger = make_ledger(settings)
     counter = make_counter(settings, ledger)
     tz = ZoneInfo(settings.llm_quota_timezone)
     providers = make_model_providers(settings)
     facts = FallbackChain(
-        provider, [settings.llm_model_light], counter, ledger, buoc="phan_tich", quota_tz=tz, providers=providers
+        provider, [settings.llm_model_light, settings.llm_model_answer], counter, ledger, buoc="phan_tich", quota_tz=tz,
+        providers=providers,
     )
     issues = FallbackChain(
         provider,

@@ -73,3 +73,9 @@ Each line is one question:
 | Date | Commit | Domain | Configuration | Recall@5 | Correct citations | Correct answer | Correct refusal |
 |---|---|---|---|---|---|---|---|
 | | | | | | | | |
+
+### Case-analysis rubric (§3) runs
+
+| Date | Commit | Set | Configuration | Result |
+|---|---|---|---|---|
+| 08/12/2026 | 84f6235 | VLegal-Bench 4.2, 41 HN&GĐ items (local only, CC BY-NC-ND) | D-26 one flow, gpt-oss-120b, context cap 9,000 | **Draft grades by Claude against the dataset's expert IRAC answers, owner spot-check pending.** In-corpus 22: conclusion correct 11, partial 7, wrong 4; rubric mean 8.6/12 (application 1.09, course of action 1.00 weakest). Out-of-corpus 19 are excluded from the metric (D-27), kept for reference: refused 4, partial 4, right without basis 1, wrong or misattributed 9, not run 1. |

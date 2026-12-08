@@ -275,6 +275,7 @@ Legal terms (kept in Vietnamese, per the project convention): Điều (Article),
 - **Context:** Decided by the project owner. Gemini answer models are limited to 20 requests/day each and often return 503; gpt-oss-120b has 1000 requests/day and answered a real call in about 1 s.
 - **Decision:** Drafting chain `openai/gpt-oss-120b → gemini-3.6-flash`. The light steps (question rewrite, conversation title) stay on `gemini-3.5-flash-lite` (15/15 successful calls, 500/day). P4 (Phân tích tình huống) will use gpt-oss-120b as its main model.
 - **Consequences:** Groq's free tier allows 8000 tokens/minute: a long context or several questions in the same minute get 413/429 and fall back to 3.6-flash. Answer quality and citation discipline of gpt-oss-120b on real questions are not yet measured (VLegal-Bench step B, P3.5).
+  - Measured 08/12/2026 (P4.3): the free tier also caps gpt-oss-120b at **200,000 tokens/day**. With one flow (D-26) a question uses ~5.5k Groq tokens, so the real daily capacity is ~36 questions, not 1000; after that the chain falls back to gemini-3.6-flash (20/day). The quota counter (`/quota`) only tracks requests, not tokens.
 
 ### D-26. One flow: every question is looked up, then analysed (replaces the two modes)
 - **Date:** 08/12/2026. **Status:** Active. It replaces the two-mode wording in scope.md and in D-16 (consequences), the D-15 line "P4 intermediate steps use flash-lite", and NF4.
@@ -282,7 +283,7 @@ Legal terms (kept in Vietnamese, per the project convention): Điều (Article),
 - **Decision (project owner):**
   - **One input box, one flow.** Every question goes through ① lookup (rewrite, search, rerank, refusal threshold; unchanged) and then ② analysis. There is no classifier and no mode switch; the owner rejected an automatic simple/situation classifier.
   - **② has 3 steps** ("cách 2"):
-    - ②a facts (flash-lite);
+    - ②a facts (flash-lite, fallback gpt-oss-120b since 09/12/2026: flash-lite 503ed on 7 of 41 P4.3 questions);
     - ②b issues + coverage check over Điều titles only (gpt-oss-120b, fallback flash-lite);
     - at most 1 supplementary search (≤ 3 extra Điều, context ≤ 9,000 characters; was 12,000 until the 08/12 real-question check);
     - ②c apply + conclude in one streamed call (answer chain).
@@ -295,3 +296,9 @@ Legal terms (kept in Vietnamese, per the project convention): Điều (Article),
   - Simple questions are about 10–20 s slower than before and use 2 gpt-oss calls instead of 1 (about 500 questions/day on Groq's 1000 RPD).
   - The ledger gets `buoc='phan_tich'` (migration 0004). SSE gets the steps `trich_du_kien`, `xac_dinh_van_de`, `tim_bo_sung` and the event `phan_tich`.
   - The tools `find_guiding_docs` and `check_validity` (roadmap P4.2) are left for later.
+
+### D-27. Grade the analysis on in-corpus questions only; no "missing law" prompt for now
+- **Date:** 08/12/2026. **Status:** Active.
+- **Context:** In P4.3, 19 of the 41 VLegal-Bench HN&GĐ cases rest on laws not in the corpus (Luật Hộ tịch, NĐ 82/2020, NĐ 144/2021, BLDS, BLTTDS, BLHS, Luật PCTBLGĐ). 9 of them were answered by stretching HNGĐ articles. One proposed fix was a ②b/②c prompt rule to name the missing law instead.
+- **Decision (project owner):** For now the corpus stays marriage-and-family only. The prompt change is not made, because it would push the agent to over-focus on HNGĐ. Out-of-corpus cases are excluded from the analysis metric; they are graded again when the needed laws are added (P5).
+- **Consequences:** The P4.3 result counts only the 22 in-corpus cases. Questions that need a law outside the corpus can still get answers that stretch HNGĐ articles; the citation check does not catch this, because it only checks that the cited Điều is in the context.

@@ -6,7 +6,11 @@
 
 **Current phase: one flow, lookup then analysis (D-26, P4.1 + P4.4), was built on 08/12/2026 and passes the fake-provider tests.** Before serving real questions on another machine or a fresh DB, run migration 0004 (`docker compose run --rm ingest db-upgrade`).
 
-**Real-question check done 08/12/2026** (5 questions, see Log): 21–35 s per question, at most ~5.2k Groq tokens per question. Both prompt problems it found were fixed the same day (②b `doi_chieu` coverage check, no literal "Nếu …"). Still open: on the house-division question neither ① nor the supplementary search finds Điều 59, and that question's Groq use rose to ~6.3k tokens (supplementary context cap then lowered from 12,000 to 9,000 characters, not yet re-measured). After that comes P4.3, grading the 41 VLegal cases.
+**P4.3 graded 08/12/2026** (draft grades by Claude, local file `data/eval/vlegal/grades-analysis.md`; summary in evaluation.md §5): in-corpus 22 items, conclusion correct 11, partial 7, wrong 4 (rubric 8.6/12); out-of-corpus 19 items, only 4 refused and 9 answered wrong by stretching HNGĐ articles. Median 49 s per question. Groq caps gpt-oss-120b at 200k tokens/day (~36 questions), see D-25.
+
+**Owner decision (D-27):** the corpus stays marriage-and-family only for now; out-of-corpus cases are excluded from the metric and graded again once their laws are added (P5). No "missing law" prompt change.
+
+**Next:** (1) owner spot-checks a few in-corpus grades; (2) in-corpus weaknesses: application (visiting-rights roles reversed in 40/134, annulment given to UBND instead of the court in 35/124, profits of private property called private in 129). ②a failing (7/41, flash-lite 503) is handled since 09/12/2026: ②a now falls back to gpt-oss-120b.
 
 Earlier phases: Web v1 (P3.1–P3.4) and multi-turn conversations (P3.4b, D-20) were done on 28/11/2026. The manual tasks below are still waiting for the project owner.
 
@@ -79,7 +83,7 @@ Unapproved draft (hybrid, grouped by Điều): tra_cuu R@5 = 76.2%, tinh_huong R
 
 - [x] P4.1 LangGraph graph for step ②: facts, issues + coverage check, one supplementary search; answer by case when facts are missing (no ask_user pause). Done 08/12/2026, plan `docs/superpowers/plans/2026-12-08-phan-tich.md`
 - [ ] P4.2 Later: extra graph steps `find_guiding_docs`, `check_validity`
-- [ ] P4.3 Grade the analysis on the 41 VLegal-Bench HN&GĐ cases (local only) with the rubric in evaluation.md §3; real quota, needs the owner's consent
+- [x] P4.3 Grade the analysis on the 41 VLegal-Bench HN&GĐ cases (local only) with the rubric in evaluation.md §3. Done 08/12/2026 as draft grades by Claude; owner spot-check pending. Only the 22 in-corpus cases count (D-27)
 - [x] P4.4 UI integration: 6 steps and a "Phân tích" section in the details panel. Done 08/12/2026
 
 ## P5. Expanding the domains
@@ -107,6 +111,7 @@ Unapproved draft (hybrid, grouped by Điều): tra_cuu R@5 = 76.2%, tinh_huong R
 | 28/11/2026 | Multi-turn conversations (P3.4b, D-20) done per the [plan](superpowers/plans/2026-11-28-hoi-thoai.md): `hoi_thoai` table (migration 0003, old history converted into conversations, no turn lost), follow-up questions rewritten using the 3 previous turns, multi-turn UI `/hoi-thoai/[id]`. Real test of "Còn nữ thì sao?" ("What about women?") landed on the correct Điều 8. 200 unit, 22 DB, 104 ingest, 6 e2e tests pass. |
 | 08/12/2026 | One flow: every question runs ① lookup then ② analysis (D-26). New `services/api/app/agent/` (LangGraph 1.2.25), migration 0004 (`buoc=phan_tich`), UI shows 6 steps. Tests: api unit 270, DB 24, e2e 6/6 (fake provider). |
 | 08/12/2026 | Real-question check of D-26 (5 marriage-and-family questions: 1 simple, 3 situations, 1 follow-up). Total 21–35 s per question; ②a 0.1–4.8 s, ②b 0.8–1.3 s, ②c 0.8–2.5 s; step ① dominates (rewrite 3–16 s, search 10–22 s). Groq per question: 2 calls, ~600 + ~2–4.4k prompt tokens, ≤ ~5.2k in total (one question per minute fits 8000 TPM; two in the same minute will not). Supplementary search never triggered. Problems: house-division question retrieved neither Điều 59 nor Điều 33, ②b still judged coverage enough, and 3 citations of Điều 59 were filtered, leaving gaps in the text; "Nếu …" cases copied the literal "…". One run lost network for a moment (`ConnectError` on every provider), rerun fine. |
+| 08/12/2026 | P4.3: 41 VLegal-Bench HN&GĐ cases through the full pipeline, draft-graded by Claude (results in evaluation.md §5). Main weakness: out-of-corpus questions answered by stretching HNGĐ articles (9 of 19). Groq 200k tokens/day limit found (D-25). |
 | 08/12/2026 | Prompt fixes after the check: ②b now writes `doi_chieu` (one "core rule needed -> Điều or THIẾU" line per issue) before deciding the supplementary query; ②c cases start with "Nếu" plus the assumed fact. Rerun: supplementary search now triggers (custody question gains Điều 116/117 on support amount; house question gains Điều 33/35/41 but still not Điều 59, 1 citation filtered); no literal "…". House question: 43 s, ~6.3k Groq tokens (8 Điều in ②c context). |
 | 07/12/2026 | gpt-oss-120b becomes the main answer model, chain `openai/gpt-oss-120b → gemini-3.6-flash` (D-25). |
 | 07/12/2026 | Local validation on 41 marriage-and-family items of VLegal-Bench task 4.2 (CC BY-NC-ND, local only, `data/eval/vlegal/`), retrieval + refusal step only, original questions. In-corpus 21 items (1 gold label of the dataset was wrong): R@1 9, R@5 16 (76%), R@10 17 (81%), no false refusal. Out-of-corpus 19 items: only 1 refused; the rerank score of out-of-corpus questions (-4.5…4.4) overlaps in-corpus ones (-2.9…5.3), so the score threshold alone cannot detect a missing legal basis (input to P3.5). |

@@ -149,7 +149,7 @@ question
 ## 10. Settled after the builder check (08/12/2026)
 
 - **Baseline:** the Groq adapter and the per-model providers in `FallbackChain` (D-23..D-25, uncommitted at the time of writing) are finished and tested (234 api unit tests pass). This change builds on them. The new chains reuse the existing settings (`llm_model_light`, `answer_models()`); there are no new env variables.
-- **②b fallback (Claude's call):** the ②b chain is `openai/gpt-oss-120b → gemini-3.5-flash-lite`, **not** the answer chain's `gemini-3.6-flash`. The 20 RPD of 3.6-flash is kept for ②c. ②a stays on the light chain alone.
+- **②b fallback (Claude's call):** the ②b chain is `openai/gpt-oss-120b → gemini-3.5-flash-lite`, **not** the answer chain's `gemini-3.6-flash`. The 20 RPD of 3.6-flash is kept for ②c. ②a stays on the light chain alone (changed 09/12/2026: ②a is `flash-lite → gpt-oss-120b`, after flash-lite 503ed on 7 of 41 P4.3 questions).
 - **Time (Claude's call):** 120 s is a target, not a hard deadline. There is no time-based skip of the supplementary search.
 - **②c shape (Claude's call):** the prompt branches only on the facts. If the facts are `KHONG_CO` or ②a was skipped, use the concise shape. Otherwise use the IRAC labels; if ②b gave no issues, ②c states the issues itself.
 - **Fake provider (Claude's call):** `DemoFakeProvider` picks its reply from a marker in the system prompt, as it already reads `system` today. The `LLMProvider` interface does not change.

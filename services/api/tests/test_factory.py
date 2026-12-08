@@ -69,7 +69,7 @@ def test_groq_models_routed_to_groq_provider():
 def test_analysis_chains_models_and_buoc():
     s = _settings("fake")
     facts, issues = factory.make_analysis_chains(s)
-    assert facts._models == [s.llm_model_light]
+    assert facts._models == [s.llm_model_light, s.llm_model_answer]
     assert issues._models == [s.llm_model_answer, s.llm_model_light]
     assert facts._buoc == "phan_tich"
     assert issues._buoc == "phan_tich"

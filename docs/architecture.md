@@ -168,7 +168,7 @@ Every question that passes the refusal threshold of §4.2 runs ② in `/ask`. Co
 
 | Step (SSE `buoc`) | Who | What |
 |---|---|---|
-| `trich_du_kien` | flash-lite (`buoc='phan_tich'` in the ledger) | Facts as lines, or `KHONG_CO` for a general question. On failure: `bo_qua`. |
+| `trich_du_kien` | flash-lite → gpt-oss-120b (`buoc='phan_tich'` in the ledger) | Facts as lines, or `KHONG_CO` for a general question. On failure: `bo_qua`. |
 | `xac_dinh_van_de` | gpt-oss-120b → flash-lite (`phan_tich`) | JSON `{van_de ≤3, doi_chieu, thieu_du_kien ≤3, truy_van_bo_sung}`; `doi_chieu` (one "rule needed -> Điều or THIẾU" line per issue) only forces the coverage check and is not parsed. It sees only the **titles** of the Điều found. On failure or invalid JSON: `bo_qua`. |
 | `tim_bo_sung` | code | Only if a query was given: one search, which appends ≤ 3 new Điều with rerank ≥ threshold while the context stays ≤ 9,000 characters. Appending keeps the [N] codes of ①. A second `dieu` event is sent. |
 | `soan` | answer chain (`soan`) | The existing streamed drafting step, with `ANALYSIS_SYSTEM` = `ANSWER_SYSTEM` + layout rules. With no personal facts: a concise answer. Otherwise: **Dữ kiện / Vấn đề pháp lý / Quy định áp dụng / Phân tích / Kết luận và hướng xử lý**. When facts are missing: ≤ 3 cases "Nếu …", then a request for the missing fact. |

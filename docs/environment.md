@@ -70,6 +70,10 @@ Windows reserves some port ranges in advance (Hyper-V/WinNAT). To see them, run 
 - **Cause:** Git Bash rewrites Unix-looking arguments such as `-w /app` or `/tmp/x.py` into Windows paths before `docker compose exec` sees them.
 - **Handling:** prefix the command with `MSYS_NO_PATHCONV=1`. A script copied to `/tmp` in the api container also needs `-e PYTHONPATH=/app` to import `app`.
 
+### Groq `loi_429_ngay` "tokens per day (TPD): Limit 200000"
+- **Cause:** the Groq free tier caps `openai/gpt-oss-120b` at 200,000 tokens/day (besides 1000 requests/day and 8000 tokens/minute). A batch of ~37 one-flow questions uses it up (08/12/2026, P4.3).
+- **Handling:** after that the answer chain falls back to gemini-3.6-flash (20/day). Keep real-question batches under ~30 per day, and space them ≥ 70 s apart for the per-minute limit.
+
 ### `grep -oE '.{0,2000}…'` hangs on vbpl.vn HTML files
 - **Cause:** Next.js HTML consists of a few very long lines (hundreds of KB per line), so a regex with `.{0,N}` backtracks very slowly.
 - **Handling:** cut the string with `IndexOf` and `Substring` (PowerShell/Python), or parse it properly with an HTML parser.
