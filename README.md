@@ -57,7 +57,7 @@ Check:
 ```powershell
 docker compose ps                 # show the status of the services
 docker compose logs -f api        # show the API log
-docker compose down               # stop (keep data)
+docker compose down               # stop (keep data); add --profile public to also stop the trial link
 docker compose down -v            # stop and DELETE all data (volumes)
 docker compose up -d --build api  # rebuild the API after changing requirements.txt / Dockerfile
 ```
@@ -68,7 +68,13 @@ Code in `services/api/app/` is mounted into the container and reloads automatica
 
 Open a browser at **http://127.0.0.1:3000** after `docker compose up -d --build`. The page has three columns: history, the Q&A panel, technical details. Every question goes through one flow (D-26): **Tra cứu** (Lookup) finds the relevant Điều, then **Phân tích** (Analysis) extracts the facts, identifies the legal issues and answers with citations, by case when facts are missing. Follow-up questions in the same conversation are supported. The API keys in `.env` are required for real answers.
 
-**Share with trial users (D-28):** Tailscale Funnel gives a public HTTPS link behind a shared password. Setup steps: [docs/environment.md](docs/environment.md), section "Public trial link".
+**Share with trial users (D-28):** Tailscale Funnel gives a public HTTPS link `https://<machine>.<tailnet>.ts.net` behind a shared password (`UI_PASSWORD` in `.env`; when set, the browser asks for it on `127.0.0.1:3000` too, any user name). The laptop and Docker must be running. One-time setup: [docs/environment.md](docs/environment.md), section "Public trial link".
+
+```powershell
+docker compose --profile public up -d tailscale                          # link on (refuses to start if UI_PASSWORD is empty)
+docker compose stop tailscale                                            # link off
+docker compose --profile public up -d --force-recreate tailscale         # needed after ui is rebuilt or recreated
+```
 
 Edit the UI with hot reload:
 
@@ -104,4 +110,4 @@ vn-legal-agent/
 
 ## Status
 
-P0–P3 built (data, hybrid search, web UI with multi-turn conversations); the evaluation set and end-to-end evaluation (P2.4, P3.5) are still open. P4: the one-flow lookup-then-analysis is built and checked on real questions; grading on VLegal-Bench cases is next. Only the Hôn nhân & gia đình (marriage & family) domain is loaded so far. Details in [docs/roadmap.md](docs/roadmap.md).
+P0–P3 built (data, hybrid search, web UI with multi-turn conversations); the evaluation set and end-to-end evaluation (P2.4, P3.5) are still open. P4: the one-flow lookup-then-analysis is built and draft-graded on 22 in-corpus VLegal-Bench cases (D-27). A public trial link for a few users runs through Tailscale Funnel (D-28). Only the Hôn nhân & gia đình (marriage & family) domain is loaded so far. Details in [docs/roadmap.md](docs/roadmap.md).
