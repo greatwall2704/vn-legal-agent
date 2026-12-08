@@ -165,7 +165,7 @@ function TurnBlock({
 
       {(dangChay || chon) && (
         <div className="rounded-xl border bg-card p-4">
-          <StepsProgress buoc={turn.buoc} />
+          <StepsProgress buoc={turn.buoc} coPhanTich={turn.coPhanTich} />
         </div>
       )}
 

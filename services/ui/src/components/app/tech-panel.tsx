@@ -6,9 +6,17 @@ import { ArticleViewer } from "@/components/app/article-viewer";
 import { useChat, type CiteRef } from "@/components/app/chat-provider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { BUOC_TEN, formatGiay, tenKetQuaThu, tenTrangThaiMuc } from "@/lib/labels";
+import {
+  BUOC_PHAN_TICH,
+  BUOC_TEN,
+  BUOC_THU_TEN,
+  BUOC_THU_TU,
+  formatGiay,
+  tenKetQuaThu,
+  tenTrangThaiMuc,
+} from "@/lib/labels";
 import type { TurnView } from "@/lib/turn";
-import type { BuocId, DieuItem } from "@/lib/types";
+import type { DieuItem } from "@/lib/types";
 
 /** Right technical details column. This is a testing tool and will be turned off when published. */
 export function TechPanel() {
@@ -113,6 +121,22 @@ function TurnDetail({
         </div>
       </Section>
 
+      {turn.phanTich && (
+        <Section titleText="Phân tích">
+          <div data-testid="chi-tiet-phan-tich" className="flex flex-col gap-1.5 text-sm">
+            <span>
+              Dữ kiện:{" "}
+              {turn.phanTich.du_kien === null ? "—" : turn.phanTich.du_kien.length ? turn.phanTich.du_kien.join("; ") : "Không có dữ kiện riêng"}
+            </span>
+            <span>Vấn đề pháp lý: {turn.phanTich.van_de.length > 0 ? turn.phanTich.van_de.join("; ") : "—"}</span>
+            <span>
+              Thiếu dữ kiện: {turn.phanTich.thieu_du_kien.length > 0 ? turn.phanTich.thieu_du_kien.join("; ") : "—"}
+            </span>
+            <span>Truy vấn tìm bổ sung: {turn.phanTich.truy_van_bo_sung ?? "—"}</span>
+          </div>
+        </Section>
+      )}
+
       <Section titleText="Ngưỡng từ chối">
         <div
           data-testid="chi-tiet-nguong"
@@ -127,12 +151,13 @@ function TurnDetail({
       <Section titleText="Model đã dùng">
         <div data-testid="chi-tiet-model" className="flex flex-col gap-1 text-sm">
           <span>Viết lại: {turn.modelVietLai ?? "—"}</span>
+          <span>Phân tích: {turn.phanTich?.model_van_de ?? "—"}</span>
           <span>Soạn câu trả lời: {turn.modelSoan ?? "—"}</span>
           {turn.lanThu.length > 0 && (
             <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
               {turn.lanThu.map((a, i) => (
                 <li key={i}>
-                  {BUOC_TEN[a.buoc]} · {a.model} · {tenKetQuaThu(a.ket_qua)} · {formatGiay(a.ms)}
+                  {BUOC_THU_TEN[a.buoc] ?? a.buoc} · {a.model} · {tenKetQuaThu(a.ket_qua)} · {formatGiay(a.ms)}
                 </li>
               ))}
             </ul>
@@ -142,7 +167,7 @@ function TurnDetail({
 
       <Section titleText="Thời gian từng bước">
         <div data-testid="chi-tiet-thoi-gian" className="flex flex-col gap-1 text-sm tabular-nums">
-          {(["hieu_cau_hoi", "tim_dieu", "soan"] as BuocId[]).map((id) => (
+          {BUOC_THU_TU.filter((id) => turn.coPhanTich || !BUOC_PHAN_TICH.has(id)).map((id) => (
             <div key={id} className="flex justify-between">
               <span>{BUOC_TEN[id]}</span>
               <span>{formatGiay(turn.buoc[id].ms)}</span>

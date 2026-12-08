@@ -1,7 +1,7 @@
 // Data types matching the SSE event table of `POST /ask` and the JSON of the read endpoints (api Task 7–8).
 // The browser never receives a raw `N…` code in the chat (see the plan, Global Constraints).
 
-export type BuocId = "hieu_cau_hoi" | "tim_dieu" | "soan";
+export type BuocId = "hieu_cau_hoi" | "tim_dieu" | "trich_du_kien" | "xac_dinh_van_de" | "tim_bo_sung" | "soan";
 export type BuocTrangThai = "bat_dau" | "xong" | "bo_qua" | "loi";
 
 export interface BuocEvent {
@@ -23,8 +23,19 @@ export interface VietLaiEvent {
   loi: string | null;
 }
 
+/** Result of the analysis stage (`phan_tich` event; also `ChiTiet.phan_tich`). */
+export interface PhanTich {
+  du_kien: string[] | null;
+  van_de: string[];
+  thieu_du_kien: string[];
+  truy_van_bo_sung: string | null;
+  model_du_kien?: string | null;
+  model_van_de?: string | null;
+}
+
 export interface ThuModelEvent {
-  buoc: BuocId;
+  /** Usually a BuocId, plus `viet_lai`, `soan`, `phan_tich`; see `BUOC_THU_TEN`. */
+  buoc: string;
   model: string;
   ket_qua: string;
   ms: number;
@@ -91,6 +102,10 @@ export interface ChiTiet {
   thoi_gian_ms: Record<string, number | null>;
   kiem_tra_trich_dan: KiemTraTrichDan;
   dieu: DieuItem[];
+  /** Null or absent for turns saved before the analysis stage. */
+  phan_tich?: PhanTich | null;
+  /** `xong` / `bo_qua` / `loi` per analysis step; absent for turns saved before the analysis stage. */
+  trang_thai_buoc?: Record<string, string>;
   /** Only present when the question hit an error (het_luot, loi, ...). */
   loi?: LoiInfo;
 }
@@ -118,6 +133,7 @@ export interface AskEventMap {
   thu_model: ThuModelEvent;
   lam_lai: LamLaiEvent;
   viet_lai: VietLaiEvent;
+  phan_tich: PhanTich;
   dieu: DieuEvent;
   chu: ChuEvent;
   trich_dan: TrichDanEvent;

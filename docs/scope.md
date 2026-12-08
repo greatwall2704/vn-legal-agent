@@ -30,18 +30,20 @@ The project builds an **AI assistant for Vietnamese legal documents**. The assis
 | Later | **Citizens** | Ask about everyday matters: divorce, inheritance, contracts, workers' rights |
 | Later | **Pupils and students** | Look up legal provisions, understand rules, practise case-based exercises |
 
-### Two operating modes
+### One flow: lookup, then analysis (D-26)
 
-**Mode 1: Tra cứu (Lookup).** The user asks about a rule. The assistant answers concisely, quoting verbatim or summarising the relevant Điều/Khoản, with a link to the source document.
+There is one input box and no mode switch. Every question first goes through **① Tra cứu (Lookup)**, which finds the relevant Điều. It then goes through **② Phân tích (Analysis)**, which applies those Điều to the user's situation. Lookup was built first (P3); analysis builds on its result (P4).
+
+**Simple question, no personal facts.** The answer is concise, quoting verbatim or summarising the relevant Điều/Khoản, with a link to the source document.
 
 > *"Độ tuổi kết hôn theo luật hiện hành là bao nhiêu?"* ("What is the marriage age under current law?")
 > → Nam từ đủ 20 tuổi, nữ từ đủ 18 tuổi (điểm a khoản 1 Điều 8 Luật HN&GĐ 2014). (Men from full 20 years old, women from full 18; point a, clause 1, Article 8 of the Law on Marriage and Family 2014.)
 
-**Mode 2: Phân tích tình huống (Case analysis).** The user describes a situation. The agent goes through these steps in turn:
+**The user describes a situation.** The answer is built in these steps:
 1. Extract the legally relevant facts.
-2. Identify the legal issues, possibly several and across several domains.
-3. Find the applicable rules, including guiding documents (văn bản hướng dẫn).
-4. Apply the rules to the facts. If important information is missing, ask the user back.
+2. Identify the legal issues (at most 3), possibly across several domains, and check whether the Điều found cover them.
+3. Find the applicable rules: those from ①, plus at most one supplementary search. Guiding documents (văn bản hướng dẫn) come later.
+4. Apply the rules to the facts. If important information is missing, answer by case ("Nếu …", at most 3) and ask the user for the missing fact.
 5. Conclude and give a course of action: the options, procedures, competent authority.
 6. Attach a disclaimer of liability.
 
@@ -65,8 +67,8 @@ The specific list of documents and their verification status: [data-sources.md](
 - F1. Collect and normalise legal documents from official sources, split by Phần (Part), Chương (Chapter), Mục (Section), Điều, Khoản, Điểm (Point).
 - F2. Store metadata: số hiệu (document number), document type, issuing body, promulgation date, effective date, effect status (tình trạng hiệu lực), relations between documents.
 - F3. Hybrid search (semantic + keyword), with rerank and filtering by domain and effect status.
-- F4. Tra cứu (Lookup mode) with citations.
-- F5. Phân tích tình huống (Case-analysis mode) (multi-step agent, calls tools).
+- F4. Tra cứu (Lookup) with citations: step ① of every question.
+- F5. Phân tích (Analysis): step ② of every question (facts, issues, supplementary search, apply and conclude; D-26).
 - F6. Use only documents that are **in effect** (còn hiệu lực) when answering. If a provision has been amended, say so clearly.
 - F7. A chat UI showing the answer, the citations and the steps the agent took.
 - F8. An automated evaluation set for retrieval and citations.
@@ -90,7 +92,7 @@ The specific list of documents and their verification status: [data-sources.md](
 | NF1 | **Zero cost**: open models, free-tier APIs, run locally |
 | NF2 | **Every service runs in Docker** (docker compose). No runtime installed directly on the machine to run the system. |
 | NF3 | Runs on CPU, Docker has 20GB RAM and 6 CPU threads ([environment.md](environment.md)) |
-| NF4 | Target response time: Tra cứu ≤ 15 seconds, Phân tích tình huống ≤ 60 seconds |
+| NF4 | Target response time: ≤ 120 seconds per question, typically 30–50 seconds (D-26; the search step alone takes 17–30 s on CPU) |
 | NF5 | Source traceability: every citation leads back to the source document and the right Điều/Khoản |
 | NF6 | Do not commit secrets (`.env`). Ports are exposed only on `127.0.0.1`. |
 | NF7 | Each component (LLM, embedding, reranker, vector DB) sits behind an interface |

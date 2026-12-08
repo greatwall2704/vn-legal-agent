@@ -293,3 +293,24 @@ async def test_chain_generate_transient_error_then_exhausted():
     with pytest.raises(ChainExhausted) as info:
         await chain.generate([Message("user", "q")], system=None, nguon="web")
     assert all(a.ket_qua == "loi_khac" for a in info.value.attempts)
+
+
+async def test_chain_routes_model_to_its_override_provider():
+    """D-23: a model in `providers` goes to that provider; the others use the default provider."""
+    groq = "openai/gpt-oss-120b"
+    default = FakeLLMProvider({HYDROGEN: [Script(error_before=overloaded())]})
+    other = FakeLLMProvider({groq: [Script(["Xin ", "chào"])]})
+    other.name = "groq"
+    ledger = InMemoryLedger()
+    providers_seen: list[str] = []
+    orig = ledger.begin_call
+    ledger.begin_call = lambda **kw: providers_seen.append(kw["provider"]) or orig(**kw)  # type: ignore[method-assign]
+    chain = FallbackChain(
+        default, [HYDROGEN, groq], QuotaCounter(ledger, _limits(), LA), ledger,
+        buoc="soan", quota_tz=LA, clock=lambda: NOW, providers={groq: other},
+    )
+    text, _ = await collect(chain)
+    assert text == "Xin chào"
+    assert [m for m, _ in default.calls] == [HYDROGEN]
+    assert [m for m, _ in other.calls] == [groq]
+    assert providers_seen == ["fake", "groq"]

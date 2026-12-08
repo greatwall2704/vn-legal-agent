@@ -207,9 +207,9 @@ def test_quota_shape() -> None:
     r = _client(counter=counter).get("/quota")
     assert r.status_code == 200
     body = r.json()
-    assert body["soan"]["tong"] == 60
+    assert body["soan"]["tong"] == 1060  # 3 Gemini x 20 + gpt-oss-120b 1000 (D-23)
     assert body["viet_lai"]["tong"] == 500
-    assert body["soan"]["con_lai"] == 60
+    assert body["soan"]["con_lai"] == 1060
     assert {m["model"] for m in body["models"]} >= set(get_settings().answer_models())
 
 

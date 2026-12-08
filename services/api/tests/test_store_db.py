@@ -217,6 +217,14 @@ def test_article_and_corpus_real_data(db_conn) -> None:
     assert art["link_vbpl"].startswith("https://vbpl.vn/")
     assert art["tinh_trang_hien_thi"] == "Còn hiệu lực"
     assert get_article(db_conn, str(uuid.uuid4())) is None
+    # The amendment note reaches the viewer without internal bookkeeping text
+    d123 = db_conn.execute(
+        "SELECT d.id::text AS id FROM dieu_khoan d JOIN van_ban v ON v.id = d.van_ban_id "
+        "WHERE v.so_hieu = '52/2014/QH13' AND d.dieu_so = '123'"
+    ).fetchone()
+    ghi_chu = get_article(db_conn, d123["id"])["ghi_chu_hieu_luc"]
+    assert ghi_chu.startswith("Khoản 3: thay 'TAND cấp huyện' bằng 'TAND khu vực'")
+    assert "vbpl" not in ghi_chu and "Chủ dự án" not in ghi_chu
     rows = corpus_rows(db_conn)
     assert len(rows) == 7
     assert {"ten_ngan", "so_hieu", "loai"} <= set(rows[0])

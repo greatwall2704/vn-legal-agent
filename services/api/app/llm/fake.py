@@ -12,9 +12,11 @@ No network calls, no quota used. Behaviour:
 """
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import AsyncIterator
 
+from app.agent.prompts import FACTS_SYSTEM, ISSUES_SYSTEM
 from app.llm.types import LLMResult, LLMTransientError, Message
 
 # Marker string for testing fabricated citations
@@ -60,7 +62,13 @@ class DemoFakeProvider:
         temperature: float = 0.2,
         max_output_tokens: int | None = None,
     ) -> LLMResult:
-        """Rewrite the question: return the question unchanged."""
+        """Rewrite the question: return it unchanged. Analysis steps get a fixed facts / issues reply."""
+        if system == FACTS_SYSTEM:
+            return LLMResult(text="KHONG_CO", model=model)
+        if system == ISSUES_SYSTEM:
+            first = (_tin_nhan_user_cuoi(messages).splitlines() or [""])[0][:200]
+            reply = {"van_de": [first], "thieu_du_kien": [], "truy_van_bo_sung": None}
+            return LLMResult(text=json.dumps(reply, ensure_ascii=False), model=model)
         return LLMResult(text=_tin_nhan_user_cuoi(messages), model=model)
 
     async def stream(

@@ -1,5 +1,6 @@
 // The display model of ONE question, shared by the currently streaming question and a question reviewed from history.
 // Every function here is pure (does not touch the DOM or the network).
+import { BUOC_THU_TU } from "@/lib/labels";
 import type {
   AskEvent,
   BuocId,
@@ -10,6 +11,7 @@ import type {
   LamLaiEvent,
   LanHoiPublic,
   LoiInfo,
+  PhanTich,
   Segment,
   ThuModelEvent,
 } from "@/lib/types";
@@ -28,6 +30,10 @@ export interface TurnView {
   hoiThoaiId: string | null;
   cauHoi: string;
   buoc: Record<BuocId, BuocState>;
+  /** Whether the turn has the analysis steps (false for turns saved before the analysis stage). */
+  coPhanTich: boolean;
+  /** Result of the analysis stage; null if not available. */
+  phanTich: PhanTich | null;
   doan: Segment[];
   dieu: DieuItem[];
   nguong: number | null;
@@ -61,8 +67,13 @@ export function emptyTurn(cauHoi: string): TurnView {
     buoc: {
       hieu_cau_hoi: { trang_thai: null, ms: null },
       tim_dieu: { trang_thai: null, ms: null },
+      trich_du_kien: { trang_thai: null, ms: null },
+      xac_dinh_van_de: { trang_thai: null, ms: null },
+      tim_bo_sung: { trang_thai: null, ms: null },
       soan: { trang_thai: null, ms: null },
     },
+    coPhanTich: true,
+    phanTich: null,
     doan: [],
     dieu: [],
     nguong: null,
@@ -110,6 +121,8 @@ export function applyEvent(turn: TurnView, ev: AskEvent): TurnView {
         ...turn,
         buoc: { ...turn.buoc, [ev.data.buoc]: { trang_thai: ev.data.trang_thai, ms: ev.data.ms } },
       };
+    case "phan_tich":
+      return { ...turn, phanTich: ev.data };
     case "thu_model":
       return { ...turn, lanThu: [...turn.lanThu, ev.data] };
     case "lam_lai":
@@ -171,6 +184,7 @@ export function applyEvent(turn: TurnView, ev: AskEvent): TurnView {
         lanThu: ct.lan_thu_model,
         loi: ct.loi ?? turn.loi,
         tongMs: ct.thoi_gian_ms.tong ?? null,
+        phanTich: ct.phan_tich ?? null,
         buoc: gopThoiGian(turn.buoc, ct.thoi_gian_ms),
       };
     }
@@ -179,7 +193,7 @@ export function applyEvent(turn: TurnView, ev: AskEvent): TurnView {
 
 function gopThoiGian(buoc: TurnView["buoc"], thoiGian: ChiTiet["thoi_gian_ms"]): TurnView["buoc"] {
   const ket: TurnView["buoc"] = { ...buoc };
-  for (const id of ["hieu_cau_hoi", "tim_dieu", "soan"] as const) {
+  for (const id of BUOC_THU_TU) {
     ket[id] = { ...buoc[id], ms: thoiGian[id] ?? buoc[id].ms };
   }
   return ket;
@@ -193,6 +207,12 @@ function buocTuLanHoi(lan: LanHoiPublic): TurnView["buoc"] {
   const tim = ms.tim_dieu ?? null;
   const soan = ms.soan ?? null;
   const dieu = ct.dieu ?? [];
+  // Turns saved before the analysis stage have no trang_thai_buoc: their analysis steps stay null and are hidden
+  const trangThaiBuoc = ct.trang_thai_buoc;
+  const buocPhanTich = (id: "trich_du_kien" | "xac_dinh_van_de" | "tim_bo_sung") => ({
+    ms: ms[id] ?? null,
+    trang_thai: (trangThaiBuoc?.[id] as BuocTrangThai | undefined) ?? null,
+  });
   return {
     hieu_cau_hoi: {
       ms: hieu,
@@ -202,6 +222,9 @@ function buocTuLanHoi(lan: LanHoiPublic): TurnView["buoc"] {
       ms: tim,
       trang_thai: tim === null ? null : dieu.length === 0 && lan.trang_thai === "loi" ? "loi" : "xong",
     },
+    trich_du_kien: buocPhanTich("trich_du_kien"),
+    xac_dinh_van_de: buocPhanTich("xac_dinh_van_de"),
+    tim_bo_sung: buocPhanTich("tim_bo_sung"),
     soan: {
       ms: soan,
       trang_thai:
@@ -227,6 +250,8 @@ export function turnTuLanHoi(lan: LanHoiPublic): TurnView {
     hoiThoaiId: null,
     cauHoi: lan.cau_hoi,
     buoc: buocTuLanHoi(lan),
+    coPhanTich: ct.trang_thai_buoc !== undefined,
+    phanTich: ct.phan_tich ?? null,
     doan: lan.tra_loi_doan ?? [],
     dieu: ct.dieu ?? [],
     nguong: ct.nguong ?? null,

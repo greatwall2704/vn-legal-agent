@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-An AI assistant for Vietnamese legal documents with two modes: **Tra cứu** (Lookup, with Điều/Khoản (Article/Clause) citations) and **Phân tích tình huống** (Case analysis, an IRAC agent). Three domains: Hôn nhân & gia đình (marriage & family) → Dân sự (civil) → Lao động (labour). Constraints: **100% free**, **everything runs in Docker**, **the machine has no GPU**.
+An AI assistant for Vietnamese legal documents. Every question goes through one flow (D-26): **Tra cứu** (Lookup) finds the relevant Điều/Khoản (Article/Clause), then **Phân tích** (Analysis, a small LangGraph stage) applies them to the user's situation and answers with citations. Three domains: Hôn nhân & gia đình (marriage & family) → Dân sự (civil) → Lao động (labour). Constraints: **100% free**, **everything runs in Docker**, **the machine has no GPU**.
 
 The project owner communicates in Vietnamese and has intermediate Python skills. Claude replies to the owner in Vietnamese.
 

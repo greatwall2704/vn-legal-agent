@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
+from app.retrieval.types import Chunk
 
 # Code written by the user or the model: N, clause number, and (optional) one point letter, including "đ".
 _MA_RE = re.compile(r"[Nn](\d+)([^\W\d_]?)")
@@ -22,6 +24,49 @@ _MA_RE = re.compile(r"[Nn](\d+)([^\W\d_]?)")
 def nfc(text: str) -> str:
     """Normalise Unicode to NFC (the project convention for Vietnamese text)."""
     return unicodedata.normalize("NFC", text)
+
+
+def nhan_dieu(a: ArticleCtx) -> str:
+    """Short label of an Article for the UI, for example "Điều 8, Luật Hôn nhân và gia đình 2014"."""
+    ten = a.ten_ngan if a.ten_ngan.strip() else a.so_hieu
+    return f"Điều {nfc(a.dieu_so)}, {nfc(ten)}"
+
+
+def with_scores(articles: list[ArticleCtx], chunks: list[Chunk]) -> list[ArticleCtx]:
+    """Copy each Article with the scores of its first chunk. `chunks` are sorted by descending score."""
+    first_chunk: dict[str, Chunk] = {}
+    for c in chunks:
+        first_chunk.setdefault(c.dieu_khoan_id, c)
+    return [
+        replace(
+            a,
+            diem_rerank=first_chunk[a.dieu_khoan_id].score_rerank,
+            diem_tim=first_chunk[a.dieu_khoan_id].score_retrieval,
+        )
+        for a in articles
+    ]
+
+
+def article_items(articles: list[ArticleCtx]) -> list[dict]:
+    """Per-Article entries sent to the browser in the `dieu` SSE event."""
+    return [
+        {
+            "dieu_khoan_id": a.dieu_khoan_id,
+            "nhan": nhan_dieu(a),
+            "tieu_de": a.tieu_de,
+            "tinh_trang": a.tinh_trang,
+            "diem_rerank": a.diem_rerank,
+            "diem_tim": a.diem_tim,
+        }
+        for a in articles
+    ]
+
+
+def clean_effect_note(text: str | None) -> str | None:
+    """`ghi_chu_hieu_luc` without its internal "sua_doi bởi vbpl N." prefix and "Chủ dự án xác nhận..." suffix."""
+    if not text:
+        return text
+    return re.sub(r"^\w+ bởi vbpl \d+\.\s*|\.?\s*Chủ dự án.*$", "", nfc(text))
 
 
 @dataclass(frozen=True)
@@ -189,6 +234,12 @@ def build_context(table: CodeTable) -> str:
         dong: list[str] = [f"Nguồn {i}: {tieu_de} ({ten}) — tình trạng: {art.tinh_trang}"]
         if art.tinh_trang == "da_sua_doi":
             dong.append("Điều này đã được sửa đổi, bổ sung; nội dung dưới đây là nguyên văn gốc.")
+            if art.ghi_chu_hieu_luc:
+                # The original text is outdated where amended, so give the model the amendment itself.
+                dong.append(
+                    f"Nội dung sửa đổi: {clean_effect_note(art.ghi_chu_hieu_luc)}. Khi trả lời, áp dụng nội dung sửa đổi này thay cho phần "
+                    "nguyên văn tương ứng; không dùng phần đã bị bãi bỏ hoặc thay thế."
+                )
 
         khoans = _khoan_cua(art)
         if not khoans:

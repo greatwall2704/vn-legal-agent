@@ -66,6 +66,10 @@ Windows reserves some port ranges in advance (Hyper-V/WinNAT). To see them, run 
   docker run --rm -v "<data directory>:/data:ro" -v "<script directory>:/scripts:ro" python:3.12-slim sh -c "pip install -q pandas==2.2.3 pyarrow==18.1.0; python /scripts/x.py"
   ```
 
+### `OCI runtime exec failed: ... Cwd must be an absolute path` from Git Bash
+- **Cause:** Git Bash rewrites Unix-looking arguments such as `-w /app` or `/tmp/x.py` into Windows paths before `docker compose exec` sees them.
+- **Handling:** prefix the command with `MSYS_NO_PATHCONV=1`. A script copied to `/tmp` in the api container also needs `-e PYTHONPATH=/app` to import `app`.
+
 ### `grep -oE '.{0,2000}…'` hangs on vbpl.vn HTML files
 - **Cause:** Next.js HTML consists of a few very long lines (hundreds of KB per line), so a regex with `.{0,N}` backtracks very slowly.
 - **Handling:** cut the string with `IndexOf` and `Substring` (PowerShell/Python), or parse it properly with an HTML parser.

@@ -22,7 +22,7 @@ export default function ChatLayout({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 items-baseline gap-3">
             <span className="truncate font-semibold">Trợ lý pháp luật HN&amp;GĐ</span>
             <span className="hidden text-xs whitespace-nowrap text-muted-foreground md:inline">
-              Chế độ Tra cứu · thử nghiệm
+              Tra cứu và phân tích · thử nghiệm
             </span>
           </div>
           <div className="flex min-w-0 items-center gap-2">

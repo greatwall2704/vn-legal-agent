@@ -4,7 +4,11 @@
 
 ## ▶ Start here
 
-**Current phase: Web v1 (P3.1–P3.4) and multi-turn conversations (P3.4b, D-20) are done (28/11/2026). Waiting for the project owner to do the manual tasks below.**
+**Current phase: one flow, lookup then analysis (D-26, P4.1 + P4.4), was built on 08/12/2026 and passes the fake-provider tests.** Before serving real questions on another machine or a fresh DB, run migration 0004 (`docker compose run --rm ingest db-upgrade`).
+
+**Real-question check done 08/12/2026** (5 questions, see Log): 21–35 s per question, at most ~5.2k Groq tokens per question. Both prompt problems it found were fixed the same day (②b `doi_chieu` coverage check, no literal "Nếu …"). Still open: on the house-division question neither ① nor the supplementary search finds Điều 59, and that question's Groq use rose to ~6.3k tokens (supplementary context cap then lowered from 12,000 to 9,000 characters, not yet re-measured). After that comes P4.3, grading the 41 VLegal cases.
+
+Earlier phases: Web v1 (P3.1–P3.4) and multi-turn conversations (P3.4b, D-20) were done on 28/11/2026. The manual tasks below are still waiting for the project owner.
 
 Tasks for the project owner, in priority order:
 
@@ -71,12 +75,12 @@ Unapproved draft (hybrid, grouped by Điều): tra_cuu R@5 = 76.2%, tinh_huong R
 
 **Done when:** the MVP criteria in [scope.md](scope.md) §9 are met.
 
-## P4. Case-analysis mode (Phân tích tình huống)
+## P4. Analysis step (Phân tích), one flow with Tra cứu (D-26)
 
-- [ ] P4.1 LangGraph graph: extract_facts, identify_issues, research, apply_law, conclude, with ask_user
-- [ ] P4.2 The tools `search_law`, `get_article`, `find_guiding_docs`, `check_validity`
-- [ ] P4.3 A set of sample cases (about 20 cases) and a grading rubric
-- [ ] P4.4 UI integration: show each step the agent takes
+- [x] P4.1 LangGraph graph for step ②: facts, issues + coverage check, one supplementary search; answer by case when facts are missing (no ask_user pause). Done 08/12/2026, plan `docs/superpowers/plans/2026-12-08-phan-tich.md`
+- [ ] P4.2 Later: extra graph steps `find_guiding_docs`, `check_validity`
+- [ ] P4.3 Grade the analysis on the 41 VLegal-Bench HN&GĐ cases (local only) with the rubric in evaluation.md §3; real quota, needs the owner's consent
+- [x] P4.4 UI integration: 6 steps and a "Phân tích" section in the details panel. Done 08/12/2026
 
 ## P5. Expanding the domains
 
@@ -101,6 +105,14 @@ Unapproved draft (hybrid, grouped by Điều): tra_cuu R@5 = 76.2%, tinh_huong R
 |---|---|
 | 28/11/2026 | Web v1 (P3.1–P3.4) done per the [plan](superpowers/plans/2026-11-28-web-v1.md): api with `/ask` SSE, Gemini adapter over httpx, quota counter, Postgres history (D-17, D-18). Three-column UI at `127.0.0.1:3000`. 5 end-to-end Playwright tests on the fake provider, without calling Gemini, all pass. P3.5 remains open, waiting for P2.4. |
 | 28/11/2026 | Multi-turn conversations (P3.4b, D-20) done per the [plan](superpowers/plans/2026-11-28-hoi-thoai.md): `hoi_thoai` table (migration 0003, old history converted into conversations, no turn lost), follow-up questions rewritten using the 3 previous turns, multi-turn UI `/hoi-thoai/[id]`. Real test of "Còn nữ thì sao?" ("What about women?") landed on the correct Điều 8. 200 unit, 22 DB, 104 ingest, 6 e2e tests pass. |
+| 08/12/2026 | One flow: every question runs ① lookup then ② analysis (D-26). New `services/api/app/agent/` (LangGraph 1.2.25), migration 0004 (`buoc=phan_tich`), UI shows 6 steps. Tests: api unit 270, DB 24, e2e 6/6 (fake provider). |
+| 08/12/2026 | Real-question check of D-26 (5 marriage-and-family questions: 1 simple, 3 situations, 1 follow-up). Total 21–35 s per question; ②a 0.1–4.8 s, ②b 0.8–1.3 s, ②c 0.8–2.5 s; step ① dominates (rewrite 3–16 s, search 10–22 s). Groq per question: 2 calls, ~600 + ~2–4.4k prompt tokens, ≤ ~5.2k in total (one question per minute fits 8000 TPM; two in the same minute will not). Supplementary search never triggered. Problems: house-division question retrieved neither Điều 59 nor Điều 33, ②b still judged coverage enough, and 3 citations of Điều 59 were filtered, leaving gaps in the text; "Nếu …" cases copied the literal "…". One run lost network for a moment (`ConnectError` on every provider), rerun fine. |
+| 08/12/2026 | Prompt fixes after the check: ②b now writes `doi_chieu` (one "core rule needed -> Điều or THIẾU" line per issue) before deciding the supplementary query; ②c cases start with "Nếu" plus the assumed fact. Rerun: supplementary search now triggers (custody question gains Điều 116/117 on support amount; house question gains Điều 33/35/41 but still not Điều 59, 1 citation filtered); no literal "…". House question: 43 s, ~6.3k Groq tokens (8 Điều in ②c context). |
+| 07/12/2026 | gpt-oss-120b becomes the main answer model, chain `openai/gpt-oss-120b → gemini-3.6-flash` (D-25). |
+| 07/12/2026 | Local validation on 41 marriage-and-family items of VLegal-Bench task 4.2 (CC BY-NC-ND, local only, `data/eval/vlegal/`), retrieval + refusal step only, original questions. In-corpus 21 items (1 gold label of the dataset was wrong): R@1 9, R@5 16 (76%), R@10 17 (81%), no false refusal. Out-of-corpus 19 items: only 1 refused; the rerank score of out-of-corpus questions (-4.5…4.4) overlaps in-corpus ones (-2.9…5.3), so the score threshold alone cannot detect a missing legal basis (input to P3.5). |
+| 07/12/2026 | Drafting chain reduced to `gemini-3.6-flash → openai/gpt-oss-120b`; hydrogen and 3.8-flash dropped as unreliable (D-24). |
+| 07/12/2026 | Added Groq `openai/gpt-oss-120b` as the last fallback of the drafting chain (D-23): new adapter `llm/groq.py`, per-model providers in `FallbackChain`, drafting quota 60 → 1060 requests/day. |
+| 29/11/2026 | Feature review of v1 against scope.md. Fixed: the answer context of an amended Điều now carries its amendment note (`ghi_chu_hieu_luc`), so the model applies it instead of quoting outdated original text (e.g. 'TAND cấp huyện' → 'TAND khu vực', Article 123). The article viewer no longer shows the note's internal bookkeeping ("sua_doi bởi vbpl N.", "Chủ dự án xác nhận…"). |
 | 28/11/2026 | The conversation title is summarized from the first question by a light model, the history column drops the turn count (D-22); 4 old conversations were renamed. |
 | 28/11/2026 | The citation card shows the abbreviated name of non-Luật (Law) documents ("khoản 1 Điều 2 TTLT 01/2016", D-21). |
 | 27/11/2026 | Fixed the LLM for P3 (D-15): hydrogen writes the answer, fallback to 3.6-flash then 3.8-flash, flash-lite for light tasks; quotas 20/20/20/500 requests/day. Switched the UI to Next.js + AI Elements, replacing Chainlit (D-16). |

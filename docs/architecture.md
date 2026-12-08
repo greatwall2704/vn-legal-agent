@@ -11,8 +11,8 @@
                                         │ HTTP
                          ┌──────────────▼───────────────┐
                          │ api (FastAPI + LangGraph)     │──────► LLM provider
-                         │  - Tra cứu (RAG)              │        (Gemini free / Groq /
-                         │  - Phân tích tình huống       │         OpenRouter / Ollama)
+                         │  ① Tra cứu (RAG)              │        (Gemini free / Groq /
+                         │  ② Phân tích (LangGraph)      │         OpenRouter / Ollama)
                          └──┬──────────────┬─────────┬───┘
                             │              │         │
                embed/rerank │     search   │         │ metadata, effect
@@ -32,7 +32,7 @@
             vbpl.vn, phapdien.moj.gov.vn
 ```
 
-Tra cứu = Lookup mode, Phân tích tình huống = Case-analysis mode. Điều = Article, Khoản = Clause.
+Every question runs ① Tra cứu (Lookup) then ② Phân tích (Analysis), D-26. Điều = Article, Khoản = Clause.
 
 ## 2. Services (docker compose)
 
@@ -90,7 +90,7 @@ lan_hoi            -- ONE row = ONE question turn in a conversation (migration 0
                    -- Deleting an entry = deleting the lan_hoi rows with the same cau_hoi_chuan_hoa
 
 nhat_ky_goi_llm    -- ONE row = ONE request sent to a model (every call, including CLI commands)
-                   -- provider, model, buoc (viet_lai | soan | khac), nguon (web | cli)
+                   -- provider, model, buoc (viet_lai | soan | khac | phan_tich, migration 0004), nguon (web | cli)
                    -- lan_hoi_id uuid REFERENCES lan_hoi ON DELETE SET NULL: deleting history does NOT delete the log
                    -- bat_dau_luc, ket_thuc_luc, ngay_quota (America/Los_Angeles day at call start)
                    -- ket_qua: dang_goi | thanh_cong | loi_503 | loi_429_phut | loi_429_ngay | loi_429_khac
@@ -131,7 +131,7 @@ question (NFC, strip)
  → hybrid search (dense + sparse, RRF) taking RETRIEVAL_PREFETCH_LIMIT candidates, filter tinh_trang and
    trong_pham_vi (D-13), rerank RETRIEVAL_RERANK_CANDIDATES candidates, group by Điều
  → threshold: highest rerank score < ASK_REFUSAL_THRESHOLD (-4.5, provisional) then khong_can_cu, do NOT call the drafting model
- → (drafting chain: hydrogen → 3.6-flash → 3.8-flash) stream an answer based on ASK_CONTEXT_TOP_K Điều,
+ → (drafting chain: Groq gpt-oss-120b → gemini-3.6-flash, D-25) stream an answer based on ASK_CONTEXT_TOP_K Điều,
    the model writes citations as N… codes (down to Điều/Khoản/Điểm level, taken from dieu_khoan.cau_truc)
  → per-token citation filter: valid code → label made by the api; code/Điều that does not match → ⚠, number dropped,
    recorded in chi_tiet.kiem_tra_trich_dan.bi_loai. The browser never receives a raw code
@@ -162,28 +162,36 @@ The paths `GET /history` (list of conversations), `GET /history/{hoi_thoai_id}` 
 
 If the highest rerank score is below the threshold, answer that no legal basis was found and suggest how to rephrase the question.
 
-### 4.3. Phân tích tình huống mode (P4, LangGraph)
+### 4.3. Step ② Phân tích (Analysis) (P4, LangGraph, D-26)
 
-The nodes: `extract_facts`, then `identify_issues`, then a `research` loop (calling tools), then `apply_law`, then `conclude`.
-There is an `ask_user` edge when an important fact is missing.
+Every question that passes the refusal threshold of §4.2 runs ② in `/ask`. Code: `services/api/app/agent/` (`graph.py`, `prompts.py`, `parse.py`). `pipeline.py` runs the graph between the refusal check and its drafting step.
 
-Agent tools:
+| Step (SSE `buoc`) | Who | What |
+|---|---|---|
+| `trich_du_kien` | flash-lite (`buoc='phan_tich'` in the ledger) | Facts as lines, or `KHONG_CO` for a general question. On failure: `bo_qua`. |
+| `xac_dinh_van_de` | gpt-oss-120b → flash-lite (`phan_tich`) | JSON `{van_de ≤3, doi_chieu, thieu_du_kien ≤3, truy_van_bo_sung}`; `doi_chieu` (one "rule needed -> Điều or THIẾU" line per issue) only forces the coverage check and is not parsed. It sees only the **titles** of the Điều found. On failure or invalid JSON: `bo_qua`. |
+| `tim_bo_sung` | code | Only if a query was given: one search, which appends ≤ 3 new Điều with rerank ≥ threshold while the context stays ≤ 9,000 characters. Appending keeps the [N] codes of ①. A second `dieu` event is sent. |
+| `soan` | answer chain (`soan`) | The existing streamed drafting step, with `ANALYSIS_SYSTEM` = `ANSWER_SYSTEM` + layout rules. With no personal facts: a concise answer. Otherwise: **Dữ kiện / Vấn đề pháp lý / Quy định áp dụng / Phân tích / Kết luận và hướng xử lý**. When facts are missing: ≤ 3 cases "Nếu …", then a request for the missing fact. |
 
-| Tool | Description |
-|---|---|
-| `search_law(query, linh_vuc?, k)` | Hybrid search + rerank |
-| `get_article(so_hieu, dieu, khoan?)` | Get the verbatim text of an Điều/Khoản |
-| `find_guiding_docs(so_hieu, dieu)` | Find the guiding or amending documents for an Điều |
-| `check_validity(so_hieu, dieu?)` | Effect status and replacing documents |
-
-Structured output: Facts, Legal issues, Applicable provisions (with citations), Analysis, Conclusion and recommended handling, Notes.
+- **Graph:** the preparation steps are LangGraph nodes (plain async functions calling `FallbackChain`). Events are pushed through `get_stream_writer()`, and the graph runs with `astream(stream_mode=["custom", "values"])`.
+- **No pausing:** there is no checkpointer and no `interrupt()`. Missing facts are answered by case (D-26, option B).
+- **Disconnect:** each node checks `is_disconnected()` before its LLM call and polls it during the call. A stop saves the turn as `da_dung`, with no drafting call.
+- **SSE additions:**
+  - event `phan_tich` `{du_kien, van_de, thieu_du_kien, truy_van_bo_sung}`;
+  - the three step ids above.
+- **`lan_hoi.chi_tiet` additions:**
+  - `phan_tich` (plus `model_du_kien`, `model_van_de`; null if ② did not run);
+  - `trang_thai_buoc`;
+  - the three new `thoi_gian_ms` keys.
+  - Turns saved before D-26 have none of these, and the UI hides the new steps for them.
+- **Later (roadmap P4.2):** `find_guiding_docs(so_hieu, dieu)` and `check_validity(so_hieu, dieu?)` as extra graph steps.
 
 ## 5. Interfaces for swapping components
 
 The LLM part was done in Web v1 (`services/api/app/llm/`, D-17, D-18):
 
 ```python
-class LLMProvider(Protocol):           # types.py. Adapters: gemini.py (httpx), fake.py (DemoFakeProvider)
+class LLMProvider(Protocol):           # types.py. Adapters: gemini.py (httpx), groq.py (httpx, D-23), fake.py (DemoFakeProvider)
     name: str
     async def generate(self, model, messages, *, system=None, temperature=0.2, max_output_tokens=None) -> LLMResult: ...
     def stream(self, model, messages, *, system=None, ...) -> AsyncIterator[str]: ...

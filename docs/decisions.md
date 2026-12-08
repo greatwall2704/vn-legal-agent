@@ -172,7 +172,7 @@ Legal terms (kept in Vietnamese, per the project convention): Điều (Article),
   - **A call that fails with 503 still counts against RPD** (3.8-flash showed 3/20 after 3 503s). On a 503, switch immediately to the fallback model, **do not retry the same model**.
   - The project owner also chose `gemini-3.8-flash` as the third fallback (27/11/2026). At most about 60 answers/day (3 models × 20). This model often returns 503, so it goes last in the chain.
   - P3.5 (end-to-end): run on a rolling basis over several days, about 30 questions a day, caching results by question id. The LLM-judge uses `gemini-3.5-flash-lite`.
-  - P4 (agent): the intermediate steps use `gemini-3.5-flash-lite`. Only the conclusion step uses the answer-drafting model.
+  - P4 (agent): the intermediate steps use `gemini-3.5-flash-lite`. Only the conclusion step uses the answer-drafting model. *(Replaced by D-26: step ②b uses gpt-oss-120b.)*
   - A per-model/per-day call counter is needed to know before the quota runs out, instead of waiting for a 429.
 
 ### D-16. A self-built Next.js web interface, replacing Chainlit (supersedes D-08)
@@ -254,3 +254,44 @@ Legal terms (kept in Vietnamese, per the project convention): Điều (Article),
   - The history column drops the turn-count badge. The delete confirmation box still states the number of turns that will be deleted.
   - The command `python -m app.cli dat-ten-cuoc [--thu]` sets titles for old conversations that still use the verbatim question as the title. Run on 28/11/2026 for 4 conversations.
 - **Consequences:** Each new conversation costs 1 extra RPD of the light model (500/day). E2E with the fake provider returns the question itself, so the title in e2e is still the question.
+
+### D-23. Add Groq `openai/gpt-oss-120b` as the last fallback of the drafting chain
+- **Date:** 07/12/2026. **Status:** Active (extends D-15)
+- **Context:** Gemini often fails: `gemini-4-hydrogen` mostly returns 503, `gemini-3.8-flash` timed out at 60 s on both real calls. The project owner created a free Groq key and asked to add `gpt-oss-120b`. Free tier checked from the response headers on 07/12/2026: 1000 requests/day, 8000 tokens/minute (RPM 30 per Groq's published limits, not in the headers). A real Vietnamese streaming call answered in about 1 s.
+- **Decision:**
+  - New adapter `llm/groq.py` over Groq's OpenAI-compatible `chat/completions` with httpx, same error mapping as Gemini (503 overloaded, 429 split per day/per minute from the message, 400/401/403 fatal, others transient). Only `content` is kept; the model's `reasoning` is dropped; `reasoning_effort = "low"`.
+  - `FallbackChain` takes optional per-model provider overrides (`providers`); `LLM_GROQ_MODELS` lists which models go to Groq, every other model still goes to Gemini. The ledger records `provider = groq` for these calls.
+  - Chain order: `gemini-4-hydrogen → gemini-3.6-flash → gemini-3.8-flash → openai/gpt-oss-120b`. The light model (rewrite, titles) stays on Gemini. The order can be changed in `.env` without code changes.
+- **Consequences:** The daily drafting quota goes from 60 to 1060. Questions go to one more third party (allowed by scope.md §7). The quota day is still counted at midnight America/Los_Angeles, while Groq's daily window may differ, so the counter can be slightly off near the reset (a real 429 per day still moves on to the next model). With 8000 tokens/minute, a long context may get 413/429 from Groq; the chain then reports that every model failed, as before. Vietnamese answer quality and citation discipline of gpt-oss-120b are not yet evaluated (P3.5).
+
+### D-24. Drop `gemini-4-hydrogen` and `gemini-3.8-flash` from the drafting chain
+- **Date:** 07/12/2026. **Status:** Active (replaces the chain order of D-15 and D-23)
+- **Context:** Ledger 27–28/11/2026: hydrogen succeeded 1 of 10 calls (8 × 503, 1 broken mid-stream after 67 s); 3.8-flash 0 of 3 (2 timeouts at 60 s, 1 × 503); 3.6-flash 5 of 8 (avg 17 s). 3 of the owner's 6 questions ended in "quá tải" (overloaded). Each failing model also adds waiting time before the next one is tried.
+- **Decision:** Drafting chain `gemini-3.6-flash → openai/gpt-oss-120b` (decided by the project owner). The light model stays `gemini-3.5-flash-lite`. The RPD/RPM entries of the dropped models stay in the defaults, so putting them back is a `.env` change only. Unit tests pin their own chain in `tests/conftest.py`, independent of the production default.
+- **Consequences:** Daily drafting quota 1020 (20 + 1000). The head-to-head quality comparison of 3.6-flash and gpt-oss-120b (proposed 07/12/2026) is still open; the chain order may change after it.
+
+### D-25. `openai/gpt-oss-120b` (Groq) is the main answer model, for Tra cứu now and Phân tích tình huống later
+- **Date:** 07/12/2026. **Status:** Active (replaces the chain order of D-24)
+- **Context:** Decided by the project owner. Gemini answer models are limited to 20 requests/day each and often return 503; gpt-oss-120b has 1000 requests/day and answered a real call in about 1 s.
+- **Decision:** Drafting chain `openai/gpt-oss-120b → gemini-3.6-flash`. The light steps (question rewrite, conversation title) stay on `gemini-3.5-flash-lite` (15/15 successful calls, 500/day). P4 (Phân tích tình huống) will use gpt-oss-120b as its main model.
+- **Consequences:** Groq's free tier allows 8000 tokens/minute: a long context or several questions in the same minute get 413/429 and fall back to 3.6-flash. Answer quality and citation discipline of gpt-oss-120b on real questions are not yet measured (VLegal-Bench step B, P3.5).
+
+### D-26. One flow: every question is looked up, then analysed (replaces the two modes)
+- **Date:** 08/12/2026. **Status:** Active. It replaces the two-mode wording in scope.md and in D-16 (consequences), the D-15 line "P4 intermediate steps use flash-lite", and NF4.
+- **Context:** The project owner clarified that "Tra cứu first, Phân tích tình huống later" means build order, not two modes the user picks. Lookup finds the Điều; the analysis uses them to answer the user's situation. Spec: [superpowers/specs/2026-12-08-phan-tich-design.md](superpowers/specs/2026-12-08-phan-tich-design.md).
+- **Decision (project owner):**
+  - **One input box, one flow.** Every question goes through ① lookup (rewrite, search, rerank, refusal threshold; unchanged) and then ② analysis. There is no classifier and no mode switch; the owner rejected an automatic simple/situation classifier.
+  - **② has 3 steps** ("cách 2"):
+    - ②a facts (flash-lite);
+    - ②b issues + coverage check over Điều titles only (gpt-oss-120b, fallback flash-lite);
+    - at most 1 supplementary search (≤ 3 extra Điều, context ≤ 9,000 characters; was 12,000 until the 08/12 real-question check);
+    - ②c apply + conclude in one streamed call (answer chain).
+
+    At most 2 answer-model calls per question. The owner rejected a 4-step version with separate "apply" and "conclude" because it uses about twice the Groq tokens (8000 TPM limit).
+  - **Missing facts** (option B): the answer covers at most 3 cases ("Nếu …") and asks the user for the missing fact; the next message goes through the follow-up flow (D-20). The agent does not pause mid-run, so there is no `interrupt()` and no checkpointer.
+  - **LangGraph** (`langgraph==1.2.25`) runs only the preparation steps of ②. The streamed ②c keeps the existing drafting code (citation filter, restart, error handling).
+  - **Time target:** ≤ 120 s per question (typical 30–50 s), replacing NF4's "Tra cứu ≤ 15 s, Phân tích ≤ 60 s".
+- **Consequences:**
+  - Simple questions are about 10–20 s slower than before and use 2 gpt-oss calls instead of 1 (about 500 questions/day on Groq's 1000 RPD).
+  - The ledger gets `buoc='phan_tich'` (migration 0004). SSE gets the steps `trich_du_kien`, `xac_dinh_van_de`, `tim_bo_sung` and the event `phan_tich`.
+  - The tools `find_guiding_docs` and `check_validity` (roadmap P4.2) are left for later.

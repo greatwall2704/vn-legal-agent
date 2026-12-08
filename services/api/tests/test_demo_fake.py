@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.agent.parse import parse_issues
+from app.agent.prompts import FACTS_SYSTEM, ISSUES_SYSTEM
 from app.llm.fake import DemoFakeProvider
 from app.llm.types import Message
 
@@ -52,3 +54,10 @@ async def test_demo_fake_gian_doan_alternates_fail_then_ok():
     assert "".join(got) == "Phần trả lời dở dang "
     text, _ = await _join(provider, messages)
     assert text == "Theo quy định [N1], đây là câu trả lời thử nghiệm."
+
+async def test_fake_facts_and_issues():
+    provider = DemoFakeProvider()
+    facts = await provider.generate("m", [Message("user", "Câu hỏi")], system=FACTS_SYSTEM)
+    assert facts.text == "KHONG_CO"
+    issues = await provider.generate("m", [Message("user", "Dòng một\nDòng hai")], system=ISSUES_SYSTEM)
+    assert parse_issues(issues.text).van_de == ["Dòng một"]

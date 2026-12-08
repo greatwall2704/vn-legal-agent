@@ -1,16 +1,16 @@
 "use client";
 
 import { Check, Circle, LoaderCircle, Minus, X } from "lucide-react";
-import { BUOC_TEN, BUOC_THU_TU, formatGiay } from "@/lib/labels";
+import { BUOC_PHAN_TICH, BUOC_TEN, BUOC_THU_TU, formatGiay } from "@/lib/labels";
 import type { BuocState } from "@/lib/turn";
 import type { BuocId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** The pipeline steps; each step shows ✓ when done, plus its time. `data-status` is the contract with the tests. */
-export function StepsProgress({ buoc }: { buoc: Record<BuocId, BuocState> }) {
+export function StepsProgress({ buoc, coPhanTich }: { buoc: Record<BuocId, BuocState>; coPhanTich: boolean }) {
   return (
     <ol className="flex flex-col gap-1.5 text-sm">
-      {BUOC_THU_TU.map((id) => {
+      {BUOC_THU_TU.filter((id) => coPhanTich || !BUOC_PHAN_TICH.has(id)).map((id) => {
         const { trang_thai: trangThai, ms } = buoc[id];
         const status = trangThai ?? "cho";
         return (

@@ -56,3 +56,12 @@ def test_count_since_window(db_conn: psycopg.Connection) -> None:
     _begin(ledger, model, NOW - timedelta(seconds=30), NOW.date())
     _begin(ledger, model, NOW - timedelta(seconds=90), NOW.date())
     assert ledger.count_since(model, NOW - timedelta(seconds=60)) == 1
+
+
+def test_buoc_phan_tich_allowed(db_conn: psycopg.Connection) -> None:
+    ledger = _ledger(db_conn)
+    call_id = ledger.begin_call(
+        provider="gemini", model=f"test-{uuid4()}", buoc="phan_tich", nguon="web",
+        lan_hoi_id=None, now=NOW, ngay_quota=NOW.date(),
+    )
+    assert call_id > 0

@@ -5,6 +5,12 @@ so they leave no data in the real Postgres.
 """
 from __future__ import annotations
 
+import os
+
+# Tests use a fixed answer chain (3 Gemini models + Groq) so they do not depend on the production default (D-24)
+os.environ["LLM_MODEL_ANSWER"] = "gemini-4-hydrogen"
+os.environ["LLM_MODEL_ANSWER_FALLBACKS"] = "gemini-3.6-flash,gemini-3.8-flash,openai/gpt-oss-120b"
+
 from collections.abc import Iterator
 from typing import Any
 

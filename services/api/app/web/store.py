@@ -15,7 +15,7 @@ from uuid import uuid4
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.ask.codes import ArticleCtx, nfc
+from app.ask.codes import ArticleCtx, clean_effect_note, nfc
 from app.ask.conversation import MAX_LUOT_NGU_CANH, LuotTruoc
 from app.web.history import HoiThoaiRow, chuan_bi_dieu
 
@@ -280,6 +280,7 @@ def get_article(conn: psycopg.Connection, dieu_khoan_id: str) -> dict | None:
     row = dict(row)
     row["nhan"] = nfc(row["nhan"])
     row["noi_dung"] = nfc(row["noi_dung"])
+    row["ghi_chu_hieu_luc"] = clean_effect_note(row["ghi_chu_hieu_luc"])
     return chuan_bi_dieu(row)
 
 

@@ -126,8 +126,8 @@ services:
     environment:
       LLM_PROVIDER: fake                    # overrides .env: deterministic fake provider (D-18)
       # The fake provider still goes through the counter: RPD/RPM are raised so repeated runs do not run out of quota. The real quota is unchanged.
-      LLM_RPD: gemini-4-hydrogen:1000,gemini-3.6-flash:1000,gemini-3.8-flash:1000,gemini-3.5-flash-lite:1000
-      LLM_RPM: gemini-4-hydrogen:1000,gemini-3.6-flash:1000,gemini-3.8-flash:1000,gemini-3.5-flash-lite:1000
+      LLM_RPD: gemini-4-hydrogen:1000,gemini-3.6-flash:1000,gemini-3.8-flash:1000,gemini-3.5-flash-lite:1000,openai/gpt-oss-120b:1000
+      LLM_RPM: gemini-4-hydrogen:1000,gemini-3.6-flash:1000,gemini-3.8-flash:1000,gemini-3.5-flash-lite:1000,openai/gpt-oss-120b:1000
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       QDRANT_URL: http://qdrant:6333
@@ -149,7 +149,7 @@ services:
     env_file: .env
     environment:
       LLM_PROVIDER: fake
-      LLM_RPD: gemini-4-hydrogen:0,gemini-3.6-flash:0,gemini-3.8-flash:0,gemini-3.5-flash-lite:500
+      LLM_RPD: gemini-4-hydrogen:0,gemini-3.6-flash:0,gemini-3.8-flash:0,gemini-3.5-flash-lite:500,openai/gpt-oss-120b:0
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       QDRANT_URL: http://qdrant:6333

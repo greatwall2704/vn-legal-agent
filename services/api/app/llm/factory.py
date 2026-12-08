@@ -16,6 +16,7 @@ from app.config import Settings
 from app.llm.chain import FallbackChain
 from app.llm.fake import DemoFakeProvider
 from app.llm.gemini import GeminiProvider
+from app.llm.groq import GroqProvider
 from app.llm.ledger_memory import InMemoryLedger
 from app.llm.ledger_pg import PgCallLedger
 from app.llm.quota import CallLedger, QuotaCounter
@@ -46,6 +47,17 @@ def make_provider(settings: Settings) -> LLMProvider:
         settings.gemini_api_key.get_secret_value(),
     )
 
+@lru_cache(maxsize=1)
+def _groq_provider(base_url: str, timeout_s: float, api_key: str) -> GroqProvider:
+    return GroqProvider(SecretStr(api_key), base_url=base_url, timeout_s=timeout_s)
+
+def make_model_providers(settings: Settings) -> dict[str, LLMProvider]:
+    """Per-model overrides of `make_provider` (D-23): Groq models go to Groq. None in fake mode."""
+    if settings.llm_provider == "fake":
+        return {}
+    groq = _groq_provider(settings.groq_base_url, settings.llm_timeout_s, settings.groq_api_key.get_secret_value())
+    return {m.strip(): groq for m in settings.llm_groq_models.split(",") if m.strip()}
+
 def make_ledger(settings: Settings) -> CallLedger:
     """Return the ledger: Postgres for real runs, memory when `LLM_PROVIDER=fake` (does not touch the DB)."""
     if settings.llm_provider == "fake":
@@ -62,10 +74,32 @@ def make_chains(settings: Settings) -> tuple[FallbackChain, FallbackChain]:
     ledger = make_ledger(settings)
     counter = make_counter(settings, ledger)
     tz = ZoneInfo(settings.llm_quota_timezone)
+    providers = make_model_providers(settings)
     viet_lai = FallbackChain(
-        provider, [settings.llm_model_light], counter, ledger, buoc="viet_lai", quota_tz=tz
+        provider, [settings.llm_model_light], counter, ledger, buoc="viet_lai", quota_tz=tz, providers=providers
     )
     soan = FallbackChain(
-        provider, settings.answer_models(), counter, ledger, buoc="soan", quota_tz=tz
+        provider, settings.answer_models(), counter, ledger, buoc="soan", quota_tz=tz, providers=providers
     )
     return viet_lai, soan
+
+def make_analysis_chains(settings: Settings) -> tuple[FallbackChain, FallbackChain]:
+    """Return `(facts_chain, issues_chain)` for the case-analysis agent: facts use the light model, issues use the answer model first."""
+    provider = make_provider(settings)
+    ledger = make_ledger(settings)
+    counter = make_counter(settings, ledger)
+    tz = ZoneInfo(settings.llm_quota_timezone)
+    providers = make_model_providers(settings)
+    facts = FallbackChain(
+        provider, [settings.llm_model_light], counter, ledger, buoc="phan_tich", quota_tz=tz, providers=providers
+    )
+    issues = FallbackChain(
+        provider,
+        [settings.llm_model_answer, settings.llm_model_light],
+        counter,
+        ledger,
+        buoc="phan_tich",
+        quota_tz=tz,
+        providers=providers,
+    )
+    return facts, issues

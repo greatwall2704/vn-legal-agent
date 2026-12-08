@@ -53,3 +53,23 @@ def test_fake_provider_stream_is_usable_from_factory():
         )
 
     assert "[N1]" in anyio.run(run)
+
+
+def test_groq_models_routed_to_groq_provider():
+    from app.llm.groq import GroqProvider  # noqa: PLC0415
+
+    s = _settings("gemini")
+    providers = factory.make_model_providers(s)
+    assert set(providers) == {"openai/gpt-oss-120b"}
+    assert isinstance(providers["openai/gpt-oss-120b"], GroqProvider)
+    assert "openai/gpt-oss-120b" in s.answer_models() and "openai/gpt-oss-120b" in s.model_limits()
+    assert factory.make_model_providers(_settings("fake")) == {}
+
+
+def test_analysis_chains_models_and_buoc():
+    s = _settings("fake")
+    facts, issues = factory.make_analysis_chains(s)
+    assert facts._models == [s.llm_model_light]
+    assert issues._models == [s.llm_model_answer, s.llm_model_light]
+    assert facts._buoc == "phan_tich"
+    assert issues._buoc == "phan_tich"

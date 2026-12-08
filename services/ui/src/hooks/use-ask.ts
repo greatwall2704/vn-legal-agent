@@ -18,6 +18,7 @@ const TEN_SU_KIEN: ReadonlySet<string> = new Set<AskEventName>([
   "thu_model",
   "lam_lai",
   "viet_lai",
+  "phan_tich",
   "dieu",
   "chu",
   "trich_dan",

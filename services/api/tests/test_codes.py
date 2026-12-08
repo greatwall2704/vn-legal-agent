@@ -179,6 +179,18 @@ def test_context_marks_amended_article() -> None:
     assert "đã được sửa đổi" not in build_context(build_code_table([D8]))
 
 
+def test_context_includes_amendment_note() -> None:
+    sua = ArticleCtx(**{**D8.__dict__, "tinh_trang": "da_sua_doi",
+                        "ghi_chu_hieu_luc": "sua_doi bởi vbpl 179416. Khoản 3: thay 'TAND cấp huyện' bằng 'TAND khu vực' (Luật 81/2025/QH15). "
+                                            "Chủ dự án xác nhận đúng ngày 27/11/2026"})
+    ctx = build_context(build_code_table([sua]))
+    assert "Nội dung sửa đổi: Khoản 3: thay 'TAND cấp huyện' bằng 'TAND khu vực' (Luật 81/2025/QH15)." in ctx
+    assert "áp dụng nội dung sửa đổi" in ctx
+    assert "Chủ dự án" not in ctx and "vbpl 179416" not in ctx  # internal notes never reach the model
+    # A note on an Article still in effect is not added
+    assert "Nội dung sửa đổi" not in build_context(build_code_table([ArticleCtx(**{**D8.__dict__, "ghi_chu_hieu_luc": "x"})]))
+
+
 def test_context_mo_dau_has_no_code() -> None:
     co_mo_dau = ArticleCtx(**{**D8.__dict__, "cau_truc": {**D8_CAU_TRUC, "mo_dau": ["Mở đầu chung."]}})
     ctx = build_context(build_code_table([co_mo_dau]))
@@ -202,3 +214,24 @@ def test_codes_from_db_article_8(db_conn: psycopg.Connection) -> None:
     assert list(t.entries) == ["N1", "N1a", "N1b", "N1c", "N1d", "N2"]
     assert t.lookup("N1a").label() == "điểm a khoản 1 Điều 8, Luật Hôn nhân và gia đình 2014"
     assert t.lookup("N2").label() == "khoản 2 Điều 8, Luật Hôn nhân và gia đình 2014"
+
+
+def test_with_scores_and_article_items():
+    from dataclasses import replace
+
+    from app.ask.codes import article_items, with_scores
+    from app.retrieval.types import Chunk
+
+    def chunk(score_rerank: float) -> Chunk:
+        return Chunk(
+            chunk_id=f"c-{score_rerank}", dieu_khoan_id=D8.dieu_khoan_id, van_ban_id=1, so_hieu=D8.so_hieu,
+            dieu_so="8", khoan_so=None, trich_dan="", tinh_trang="con_hieu_luc", noi_dung="", rerank_text="",
+            score=score_rerank, score_retrieval=0.5, score_rerank=score_rerank,
+        )
+
+    # Chunks come sorted by descending score: the first chunk of each Điều decides its scores
+    scored = with_scores([replace(D8, diem_rerank=None, diem_tim=None)], [chunk(3.0), chunk(1.0)])
+    assert scored[0].diem_rerank == 3.0
+    item = article_items(scored)[0]
+    assert set(item) == {"dieu_khoan_id", "nhan", "tieu_de", "tinh_trang", "diem_rerank", "diem_tim"}
+    assert item["nhan"] == f"Điều 8, {D8.ten_ngan}"

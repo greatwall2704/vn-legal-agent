@@ -17,7 +17,7 @@ from app.ask.pipeline import AskDeps, run_ask
 from app.ask.prompts import CANH_BAO_TRICH_DAN, LUU_Y_LUAT_SU
 from app.ask.sse import format_sse
 from app.config import get_settings
-from app.llm.factory import make_chains, make_counter, make_ledger
+from app.llm.factory import make_analysis_chains, make_chains, make_counter, make_ledger
 from app.llm.quota import QuotaCounter
 from app.retrieval import db
 from app.retrieval.factory import make_retriever
@@ -47,6 +47,7 @@ def get_ask_deps() -> AskDeps:
     """Build the pipeline dependencies from Settings. Tests override this function."""
     s = get_settings()
     rewrite_chain, answer_chain = make_chains(s)
+    facts_chain, issues_chain = make_analysis_chains(s)
 
     def _load(ids: list[str]):
         with db.connect(s) as conn:
@@ -66,6 +67,8 @@ def get_ask_deps() -> AskDeps:
         clock=lambda: datetime.now(timezone.utc),
         poll_interval_s=s.ask_poll_interval_s,
         title_chain=rewrite_chain,  # same light model as the rewrite step (D-22)
+        facts_chain=facts_chain,
+        issues_chain=issues_chain,
     )
 
 

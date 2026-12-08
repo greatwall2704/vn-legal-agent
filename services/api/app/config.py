@@ -27,14 +27,22 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     # Maximum seconds to wait between two chunks from the model
     llm_timeout_s: float = Field(60.0, ge=5, le=600)
-    # Model per step (D-15)
-    llm_model_answer: str = "gemini-4-hydrogen"
+    # Model per step (D-15, D-24, D-25: gpt-oss-120b is the main answer model)
+    llm_model_answer: str = "openai/gpt-oss-120b"
     # Fallback models in order, separated by commas
-    llm_model_answer_fallbacks: str = "gemini-3.6-flash,gemini-3.8-flash"
+    llm_model_answer_fallbacks: str = "gemini-3.6-flash"
     llm_model_light: str = "gemini-3.5-flash-lite"
-    # Free-tier limits per model (D-15), in the form model:number
-    llm_rpd: str = "gemini-4-hydrogen:20,gemini-3.6-flash:20,gemini-3.8-flash:20,gemini-3.5-flash-lite:500"
-    llm_rpm: str = "gemini-4-hydrogen:5,gemini-3.6-flash:5,gemini-3.8-flash:5,gemini-3.5-flash-lite:15"
+    # Free-tier limits per model (D-15, D-23), in the form model:number
+    llm_rpd: str = (
+        "gemini-4-hydrogen:20,gemini-3.6-flash:20,gemini-3.8-flash:20,gemini-3.5-flash-lite:500,openai/gpt-oss-120b:1000"
+    )
+    llm_rpm: str = (
+        "gemini-4-hydrogen:5,gemini-3.6-flash:5,gemini-3.8-flash:5,gemini-3.5-flash-lite:15,openai/gpt-oss-120b:30"
+    )
+    # Groq (D-23): models in this comma-separated list are sent to Groq; all others go to Gemini
+    groq_api_key: SecretStr = SecretStr("")
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    llm_groq_models: str = "openai/gpt-oss-120b"
     # Gemini quota resets at midnight in this timezone
     llm_quota_timezone: str = "America/Los_Angeles"
     # Timezone for display and history grouping

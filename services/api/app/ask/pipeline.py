@@ -14,7 +14,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import uuid4
@@ -28,7 +28,11 @@ from app.ask.citation_filter import (
     TextSeg,
     visible_text,
 )
-from app.ask.codes import ArticleCtx, CodeTable, build_code_table, build_context, nfc
+from app.agent.graph import AnalysisResult, run_analysis
+from app.agent.prompts import ANALYSIS_SYSTEM, analysis_messages
+from app.ask.codes import ArticleCtx, CodeTable, article_items, build_code_table, build_context, nfc, with_scores
+from app.ask.guard import DISCONNECTED as _DISCONNECTED
+from app.ask.guard import guard as _guard
 from app.ask.conversation import LuotTruoc, build_history_block, clean_title, fallback_query
 from app.ask.prompts import (
     ANSWER_SYSTEM,
@@ -63,7 +67,6 @@ from app.web.store import HistoryStore, LanHoiFinal, LuotMoi
 logger = logging.getLogger(__name__)
 
 Event = tuple[str, dict[str, Any]]
-_DISCONNECTED = object()
 MAX_REWRITE_CHARS = 500
 # Wait at most this many seconds for the conversation-naming task before ket_thuc (usually finished long before, while Articles are still being searched)
 TITLE_WAIT_S = 10.0
@@ -85,6 +88,9 @@ class AskDeps:
     poll_interval_s: float = 1.0
     # Light model chain that names the conversation from the first question (D-22). None keeps the question as the name.
     title_chain: FallbackChain | None = None
+    # Analysis chains: facts on the light model, issues on the answer model then light. None disables analysis.
+    facts_chain: FallbackChain | None = None
+    issues_chain: FallbackChain | None = None
 
 
 @dataclass
@@ -116,6 +122,10 @@ class _State:
     report: FilterReport | None = None
     cited_ids: set[str] = field(default_factory=set)
     loi: dict | None = None
+    phan_tich: dict | None = None  # data of the `phan_tich` event; None when step ② did not run
+    trang_thai_buoc: dict[str, str] = field(default_factory=dict)  # status of the 3 analysis steps
+    analysis: AnalysisResult | None = None
+    analysis_on: bool = False
     done: bool = False  # reached ket_thuc normally: a later interruption does not change it to da_dung
 
     def add(self, seg: Segment) -> None:
@@ -159,6 +169,15 @@ class _State:
                 "bi_loai": list(rep.invalid) if rep else [],
             },
         }
+        if self.analysis_on:
+            a = self.analysis
+            out["phan_tich"] = (
+                {**self.phan_tich, "model_du_kien": a.model_du_kien if a else None,
+                 "model_van_de": a.model_van_de if a else None}
+                if self.phan_tich is not None else None
+            )
+            out["trang_thai_buoc"] = dict(self.trang_thai_buoc)
+            out["thoi_gian_ms"].update({k: self.ms.get(k) for k in _NEW_STEPS})
         if self.loi is not None:
             out["loi"] = self.loi
         return out
@@ -200,6 +219,9 @@ class _State:
         )
 
 
+_NEW_STEPS = ("trich_du_kien", "xac_dinh_van_de", "tim_bo_sung")
+
+
 def _attempt_dict(a: Attempt) -> dict:
     return asdict(a)
 
@@ -221,31 +243,6 @@ def _seg_event(seg: Segment) -> Event:
 
 def _ms(t: float) -> int:
     return round((time.perf_counter() - t) * 1000)
-
-
-def _nhan_dieu(a: ArticleCtx) -> str:
-    ten = a.ten_ngan if a.ten_ngan.strip() else a.so_hieu
-    return f"Điều {nfc(a.dieu_so)}, {nfc(ten)}"
-
-
-async def _guard(
-    aw: Awaitable[Any], is_disconnected: Callable[[], Awaitable[bool]], poll_s: float
-) -> Any:
-    """Wait for `aw`, asking every `poll_s` seconds whether the client is still connected; if it disconnected, cancel `aw` and return `_DISCONNECTED`."""
-    task = asyncio.ensure_future(aw)
-    try:
-        while True:
-            done, _ = await asyncio.wait({task}, timeout=poll_s)
-            if done:
-                return task.result()
-            if await is_disconnected():
-                task.cancel()
-                await asyncio.wait({task})
-                return _DISCONNECTED
-    except BaseException:
-        # Cancelled from outside (or on error): do not let the child task keep running
-        task.cancel()
-        raise
 
 
 async def _dat_tieu_de(q: str, deps: AskDeps, hoi_thoai_id: str, lan_hoi_id: str) -> None:
@@ -339,6 +336,8 @@ async def _steps(
     luot: LuotMoi,
     turns: list[LuotTruoc],
 ) -> AsyncIterator[Event]:
+    analysis_on = deps.facts_chain is not None and deps.issues_chain is not None
+    st.analysis_on = analysis_on
     # 1. The first two events, before calling anything
     yield "lan_hoi", {"id": st.id, "cau_hoi": q, "hoi_thoai_id": luot.hoi_thoai_id, "thu_tu": luot.thu_tu}
     yield "buoc", {"buoc": "hieu_cau_hoi", "trang_thai": "bat_dau", "ms": None}
@@ -442,32 +441,12 @@ async def _steps(
 
     ids = [c.dieu_khoan_id for c in chunks]
     articles = await asyncio.to_thread(deps.load_articles, ids)
-    first_chunk: dict[str, Any] = {}
-    for c in chunks:  # chunks are sorted by descending score; take the first chunk of each Article
-        first_chunk.setdefault(c.dieu_khoan_id, c)
-    articles = [
-        replace(
-            a,
-            diem_rerank=first_chunk[a.dieu_khoan_id].score_rerank,
-            diem_tim=first_chunk[a.dieu_khoan_id].score_retrieval,
-        )
-        for a in articles
-    ]
+    articles = with_scores(articles, chunks)
     table: CodeTable = build_code_table(articles)
     reranks = [c.score_rerank for c in chunks if c.score_rerank is not None]
     top = max(reranks) if reranks else None
     st.diem_cao_nhat = top
-    st.dieu = [
-        {
-            "dieu_khoan_id": a.dieu_khoan_id,
-            "nhan": _nhan_dieu(a),
-            "tieu_de": a.tieu_de,
-            "tinh_trang": a.tinh_trang,
-            "diem_rerank": a.diem_rerank,
-            "diem_tim": a.diem_tim,
-        }
-        for a in articles
-    ]
+    st.dieu = article_items(articles)
     yield "dieu", {"danh_sach": st.dieu, "nguong": deps.threshold, "diem_cao_nhat": top}
     st.ms["tim_dieu"] = _ms(t)
     yield "buoc", {"buoc": "tim_dieu", "trang_thai": "xong", "ms": st.ms["tim_dieu"]}
@@ -479,6 +458,10 @@ async def _steps(
         st.add(seg)
         yield _seg_event(seg)
         yield "buoc", {"buoc": "soan", "trang_thai": "bo_qua", "ms": None}
+        if analysis_on:
+            for step in _NEW_STEPS:
+                st.trang_thai_buoc[step] = "bo_qua"
+                yield "buoc", {"buoc": step, "trang_thai": "bo_qua", "ms": None}
         return
 
     # 5. If the client has disconnected, do not spend a drafting call
@@ -486,20 +469,48 @@ async def _steps(
         st.trang_thai, st.loai_loi = "da_dung", None
         return
 
+    # 5b. Analysis: facts, issues, optional supplementary search (may extend the Articles)
+    analysis_prompt: tuple[list[str] | None, Any] | None = None
+    if analysis_on:
+        out = AnalysisResult(articles=articles)
+        st.analysis = out
+        async for ev in run_analysis(q, full_question, articles, top, deps, is_disconnected, st.id, out):
+            name, data = ev
+            if name == "thu_model":
+                st.attempts.append({k: data[k] for k in ("buoc", "model", "ket_qua", "ms")})
+            elif name == "dieu":
+                st.dieu = data["danh_sach"]
+            elif name == "phan_tich":
+                st.phan_tich = data
+            elif name == "buoc" and data["buoc"] in _NEW_STEPS and data["trang_thai"] != "bat_dau":
+                st.trang_thai_buoc[data["buoc"]] = data["trang_thai"]
+                st.ms[data["buoc"]] = data["ms"]
+            yield ev
+        if out.dung:
+            st.trang_thai, st.loai_loi = "da_dung", None
+            return
+        if await is_disconnected():
+            st.trang_thai, st.loai_loi = "da_dung", None
+            return
+        articles = out.articles
+        table = build_code_table(articles)
+        analysis_prompt = (out.du_kien, out.issues)
+
     # 6. Draft the answer, filter citations token by token
     yield "buoc", {"buoc": "soan", "trang_thai": "bat_dau", "ms": None}
     t = time.perf_counter()
     filt = CitationStreamFilter(table)
     st.report = filt.report
     context = build_context(table)
-    answer_msgs = (
-        answer_messages_followup(q, full_question, context)
-        if full_question is not None
-        else answer_messages(q, context)
-    )
+    if analysis_prompt is not None:
+        answer_msgs = analysis_messages(q, full_question, context, *analysis_prompt)
+    elif full_question is not None:
+        answer_msgs = answer_messages_followup(q, full_question, context)
+    else:
+        answer_msgs = answer_messages(q, context)
     stream = deps.answer_chain.stream(
         answer_msgs,
-        system=ANSWER_SYSTEM,
+        system=ANALYSIS_SYSTEM if analysis_prompt is not None else ANSWER_SYSTEM,
         nguon="web",
         lan_hoi_id=st.id,
         restart_mid_stream=True,

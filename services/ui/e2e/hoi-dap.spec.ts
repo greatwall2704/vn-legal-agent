@@ -62,6 +62,10 @@ test("sample question → answer with citations, details, history; item survives
       timeout: 2_000,
     });
     await expect(page.getByTestId("buoc-soan")).toHaveAttribute("data-status", /xong|loi/, { timeout: 150_000 });
+    // Fake provider: facts step returns KHONG_CO (xong), issues step has no supplementary query (bo_qua)
+    await expect(page.getByTestId("buoc-trich_du_kien")).toHaveAttribute("data-status", "xong");
+    await expect(page.getByTestId("buoc-xac_dinh_van_de")).toHaveAttribute("data-status", "xong");
+    await expect(page.getByTestId("buoc-tim_bo_sung")).toHaveAttribute("data-status", "bo_qua");
 
     await expect(page.getByTestId("trich-dan").first()).toBeVisible();
     await expect(page.getByTestId("luu-y-luat-su")).toContainText("không thay thế tư vấn luật sư");
@@ -233,6 +237,7 @@ test("no legal basis: not found, shows score and threshold, compose step skipped
     await moTrang(page, "/");
     await hoiBangONhap(page, cauHoi);
     await expect(page.getByTestId("buoc-soan")).toHaveAttribute("data-status", "bo_qua", { timeout: 150_000 });
+    await expect(page.getByTestId("buoc-trich_du_kien")).toHaveAttribute("data-status", "bo_qua");
     await expect(page.getByTestId("tra-loi")).toContainText("Không tìm thấy quy định phù hợp");
     await expect(page.getByTestId("chi-tiet-nguong")).toContainText(/Điểm cao nhất (—|-?\d+\.\d{2}) \/ ngưỡng/);
     await expect(mucCoCauHoi(page, cauHoi)).toHaveAttribute("data-trang-thai", "khong_can_cu");

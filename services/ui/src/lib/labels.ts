@@ -2,12 +2,33 @@
 // The browser only translates codes returned by the api. Raw citation codes are never displayed.
 import type { BuocId } from "@/lib/types";
 
-export const BUOC_THU_TU: BuocId[] = ["hieu_cau_hoi", "tim_dieu", "soan"];
+export const BUOC_THU_TU: BuocId[] = [
+  "hieu_cau_hoi",
+  "tim_dieu",
+  "trich_du_kien",
+  "xac_dinh_van_de",
+  "tim_bo_sung",
+  "soan",
+];
+
+/** Steps added by the analysis stage: shown only for turns that have them (`TurnView.coPhanTich`). */
+export const BUOC_PHAN_TICH: ReadonlySet<BuocId> = new Set<BuocId>(["trich_du_kien", "xac_dinh_van_de", "tim_bo_sung"]);
 
 export const BUOC_TEN: Record<BuocId, string> = {
   hieu_cau_hoi: "Hiểu câu hỏi",
   tim_dieu: "Tìm Điều luật",
+  trich_du_kien: "Trích dữ kiện",
+  xac_dinh_van_de: "Xác định vấn đề",
+  tim_bo_sung: "Tìm bổ sung",
+  soan: "Phân tích và kết luận",
+};
+
+/** Names of the model attempts (`thu_model.buoc`), which can be more than the steps above. */
+export const BUOC_THU_TEN: Record<string, string> = {
+  viet_lai: "Viết lại",
   soan: "Soạn câu trả lời",
+  phan_tich: "Phân tích",
+  khac: "Khác",
 };
 
 const KET_QUA_THU: Record<string, string> = {

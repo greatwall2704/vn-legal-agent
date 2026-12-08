@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Literal
@@ -149,19 +149,25 @@ class FallbackChain:
         counter: QuotaCounter,
         ledger: CallLedger,
         *,
-        buoc: Literal["viet_lai", "soan", "khac"],
+        buoc: Literal["viet_lai", "soan", "khac", "phan_tich"],
         quota_tz: ZoneInfo,
         clock: Callable[[], datetime] = _utc_now,
+        providers: Mapping[str, LLMProvider] | None = None,
     ) -> None:
         if not models:
             raise ValueError("Model chain is empty")
         self._provider = provider
+        # Per-model provider overrides (D-23: Groq models); every other model uses `provider`
+        self._providers = dict(providers or {})
         self._models = list(models)
         self._counter = counter
         self._ledger = ledger
         self._buoc = buoc
         self._quota_tz = quota_tz
         self._clock = clock
+
+    def _prov(self, model: str) -> LLMProvider:
+        return self._providers.get(model, self._provider)
 
     def _skip_reason(self, model: str, now: datetime) -> AttemptResult | None:
         st = self._counter.status(model, now)
@@ -173,7 +179,7 @@ class FallbackChain:
 
     def _begin(self, model: str, nguon: str, lan_hoi_id: str | None, now: datetime) -> int:
         return self._ledger.begin_call(
-            provider=self._provider.name,
+            provider=self._prov(model).name,
             model=model,
             buoc=self._buoc,
             nguon=nguon,
@@ -226,7 +232,7 @@ class FallbackChain:
 
             call_id = self._begin(model, nguon, lan_hoi_id, now)
             t0 = time.perf_counter()
-            agen = self._provider.stream(
+            agen = self._prov(model).stream(
                 model, messages, system=system, temperature=temperature
             )
             started = False
@@ -319,7 +325,7 @@ class FallbackChain:
             call_id = self._begin(model, nguon, lan_hoi_id, now)
             t0 = time.perf_counter()
             try:
-                result = await self._provider.generate(
+                result = await self._prov(model).generate(
                     model, messages, system=system, temperature=temperature
                 )
             except asyncio.CancelledError:
