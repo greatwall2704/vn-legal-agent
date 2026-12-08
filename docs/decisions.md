@@ -302,3 +302,14 @@ Legal terms (kept in Vietnamese, per the project convention): Điều (Article),
 - **Context:** In P4.3, 19 of the 41 VLegal-Bench HN&GĐ cases rest on laws not in the corpus (Luật Hộ tịch, NĐ 82/2020, NĐ 144/2021, BLDS, BLTTDS, BLHS, Luật PCTBLGĐ). 9 of them were answered by stretching HNGĐ articles. One proposed fix was a ②b/②c prompt rule to name the missing law instead.
 - **Decision (project owner):** For now the corpus stays marriage-and-family only. The prompt change is not made, because it would push the agent to over-focus on HNGĐ. Out-of-corpus cases are excluded from the analysis metric; they are graded again when the needed laws are added (P5).
 - **Consequences:** The P4.3 result counts only the 22 in-corpus cases. Questions that need a law outside the corpus can still get answers that stretch HNGĐ articles; the citation check does not catch this, because it only checks that the cited Điều is in the context.
+
+### D-28. Trial users reach the web through Tailscale Funnel, behind a shared password
+- **Date:** 09/12/2026. **Status:** Active until P6 (accounts, per-user history).
+- **Context:** The project owner wants the web usable by the owner and a few acquaintances, outside the local machine, at no cost. Cloudflare Pages/Workers cannot run the Python api, embedder (10 GB), Postgres and Qdrant. Cloudflare Quick Tunnels do not support SSE ("Quick Tunnels do not support Server-Sent Events (SSE)", Cloudflare docs), which the answer stream needs. A named Cloudflare Tunnel with Cloudflare Access needs a domain on Cloudflare, and free domains (eu.org) are slow or closed to new registrations.
+- **Decision (project owner):** Tailscale Funnel (free Personal plan) gives a fixed public HTTPS link `https://vn-legal-agent.<tailnet>.ts.net`. A `tailscale` container (profile `public`, `network_mode: service:ui`) runs it; trial users install nothing. The ui asks for one shared password with HTTP Basic (`services/ui/src/proxy.ts`, env `UI_PASSWORD`; empty = no gate, as locally and in e2e). The `tailscale` container refuses to start while `UI_PASSWORD` is empty. Rejected: Tailscale private sharing (every user installs the app), Cloudflare Tunnel + Access (needs a paid domain).
+- **Consequences:**
+  - The laptop and Docker must be running for the link to work.
+  - One password for everyone; no rate limit beyond the quota counter. Trial users share Groq's ~36 questions/day (D-25).
+  - History stays shared (D-16 exception): trial users see each other's questions. Tell them before sharing the link.
+  - Questions go to Groq and the free Gemini tier, which may use data to improve the product (D-03): trial users must not enter sensitive personal data.
+  - Funnel bandwidth limits are not published; SSE through Funnel must be checked on the first real use.

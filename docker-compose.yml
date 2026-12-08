@@ -77,10 +77,29 @@ services:
     build: ./services/ui
     environment:
       API_INTERNAL_URL: http://api:8000     # server side only; do NOT use env_file .env (the Gemini key must not enter the ui container)
+      UI_PASSWORD: ${UI_PASSWORD:-}          # shared password for the Funnel link (D-28); empty = no password
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
       api:
+        condition: service_started
+
+  tailscale:                                # optional: public HTTPS link via Tailscale Funnel (D-28). docker compose --profile public up -d tailscale
+    image: tailscale/tailscale:v1.106.4
+    profiles: ["public"]
+    network_mode: service:ui                # shares ui's network, so Funnel proxies to http://127.0.0.1:3000
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}           # only this key, not env_file .env
+      TS_HOSTNAME: vn-legal-agent
+      TS_STATE_DIR: /var/lib/tailscale      # keeps the node identity and the funnel setting across restarts
+      TS_USERSPACE: "true"
+      UI_PASSWORD_GUARD: ${UI_PASSWORD:-}  # only checked for being non-empty below
+    # Refuse to open the public link while the ui has no password
+    command: ["sh", "-c", "[ -n \"$$UI_PASSWORD_GUARD\" ] || { echo 'UI_PASSWORD is empty: refusing to start Funnel'; exit 1; }; unset UI_PASSWORD_GUARD; exec /usr/local/bin/containerboot"]
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    depends_on:
+      ui:
         condition: service_started
 
   ui-dev:                                   # optional: edit the UI with hot reload (docker compose --profile dev up ui-dev)
@@ -206,4 +225,5 @@ volumes:
   qdrant_data:
   hf_models:
   ui_node_modules:
+  tailscale_state:
   e2e_node_modules:

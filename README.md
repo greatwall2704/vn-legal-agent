@@ -68,6 +68,8 @@ Code in `services/api/app/` is mounted into the container and reloads automatica
 
 Open a browser at **http://127.0.0.1:3000** after `docker compose up -d --build`. The page has three columns: history, the Q&A panel, technical details. Every question goes through one flow (D-26): **Tra cứu** (Lookup) finds the relevant Điều, then **Phân tích** (Analysis) extracts the facts, identifies the legal issues and answers with citations, by case when facts are missing. Follow-up questions in the same conversation are supported. The API keys in `.env` are required for real answers.
 
+**Share with trial users (D-28):** Tailscale Funnel gives a public HTTPS link behind a shared password. Setup steps: [docs/environment.md](docs/environment.md), section "Public trial link".
+
 Edit the UI with hot reload:
 
 ```powershell

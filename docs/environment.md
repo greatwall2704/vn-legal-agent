@@ -112,3 +112,25 @@ This command starts `api-e2e`, `api-e2e-het-luot`, `ui-e2e`, `ui-e2e-het-luot` (
 - **Local server port gets EACCES.** Windows reserves port ranges for Hyper-V/WinNAT, including 50000–50059 and 50161–51215 (see section 3). If a process picks a random port that falls in these ranges, it reports `EACCES`. Check with `netsh interface ipv4 show excludedportrange protocol=tcp`. In this project every port is fixed in compose, so this error does not occur.
 - **The browser page appears "hung" while streaming.** The server-side proxy of `ui` must disable compression (`compress: false` in `next.config.ts`) and must not buffer SSE. If the first step does not appear within 2 seconds, check with `curl.exe -N http://127.0.0.1:3000/api/ask`.
 - **The Gemini key must not leak.** `ui` has no `env_file: .env`. Check with `docker compose exec ui printenv` (no `GEMINI`) and search for `AIza` in the page's static files.
+
+## 6. Public trial link (Tailscale Funnel, D-28)
+
+One-time setup (Tailscale free Personal plan):
+1. Create a Tailscale account. In the admin console: **DNS** → enable MagicDNS and HTTPS Certificates; **Access controls** → Funnel → "Add Funnel to policy" (adds the `funnel` node attribute for `autogroup:member`).
+2. **Settings → Keys** → generate an auth key (not tagged). Put it in `.env` as `TS_AUTHKEY=`.
+3. Put a long random password in `.env` as `UI_PASSWORD=`. Give it to trial users by a private channel.
+4. Start, then turn on Funnel once (the setting is kept in the `tailscale_state` volume):
+   ```powershell
+   docker compose up -d ui                              # picks up UI_PASSWORD
+   docker compose --profile public up -d tailscale
+   docker compose exec tailscale tailscale funnel --bg 3000
+   docker compose exec tailscale tailscale funnel status   # shows https://vn-legal-agent.<tailnet>.ts.net
+   ```
+   DNS for a new Funnel name can take up to 10 minutes.
+
+Day to day:
+- Turn the link off: `docker compose stop tailscale`. On again: `docker compose --profile public up -d tailscale`.
+- `tailscale` shares the network of `ui`. After `ui` is rebuilt or recreated, run `docker compose --profile public up -d --force-recreate tailscale`, or the link stops answering.
+- Stop everything including the link: `docker compose --profile public down`.
+- If `UI_PASSWORD` is empty, `tailscale` exits with "UI_PASSWORD is empty: refusing to start Funnel".
+- Check the gate locally: `curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:3000/` gives 401 when a password is set, and 200 with `-u x:<password>`.
