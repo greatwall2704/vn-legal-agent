@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from app.agent.parse import KHONG_CO, Issues, parse_facts, parse_issues
-from app.agent.prompts import ANALYSIS_SYSTEM, analysis_messages
+from app.agent.prompts import ANALYSIS_SYSTEM, ISSUES_SYSTEM, KINSHIP_TERMS, analysis_messages
 from app.ask.prompts import ANSWER_SYSTEM
 
 
@@ -88,3 +88,9 @@ def test_analysis_messages_no_facts() -> None:
 
 def test_analysis_system_keeps_answer_rules() -> None:
     assert ANALYSIS_SYSTEM.startswith(ANSWER_SYSTEM)
+
+
+def test_kinship_terms_in_issues_and_analysis_prompts() -> None:
+    assert "Thông gia" in KINSHIP_TERMS
+    assert ISSUES_SYSTEM.endswith(KINSHIP_TERMS)
+    assert ANALYSIS_SYSTEM.endswith(KINSHIP_TERMS)

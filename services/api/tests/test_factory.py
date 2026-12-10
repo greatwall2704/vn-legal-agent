@@ -73,3 +73,11 @@ def test_analysis_chains_models_and_buoc():
     assert issues._models == [s.llm_model_answer, s.llm_model_light]
     assert facts._buoc == "phan_tich"
     assert issues._buoc == "phan_tich"
+
+
+def test_answer_chain_gets_its_own_groq_reasoning_effort():
+    s = _settings("gemini").model_copy(update={"groq_reasoning_effort_answer": "medium"})
+    _, soan = factory.make_chains(s)
+    _, issues = factory.make_analysis_chains(s)
+    assert soan._providers["openai/gpt-oss-120b"]._effort == "medium"
+    assert issues._providers["openai/gpt-oss-120b"]._effort == "low"

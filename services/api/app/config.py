@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr = SecretStr("")
     groq_base_url: str = "https://api.groq.com/openai/v1"
     llm_groq_models: str = "openai/gpt-oss-120b"
+    # gpt-oss reasoning effort of the drafting chain (②c): low | medium | high. Other Groq calls stay "low"
+    groq_reasoning_effort_answer: Literal["low", "medium", "high"] = "medium"  # 10/12/2026: fewer misread exceptions
     # Gemini quota resets at midnight in this timezone
     llm_quota_timezone: str = "America/Los_Angeles"
     # Timezone for display and history grouping

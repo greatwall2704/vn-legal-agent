@@ -18,6 +18,20 @@ FACTS_SYSTEM = (
     "(ví dụ \"Tuổi kết hôn là bao nhiêu?\"), chỉ trả về đúng một từ: KHONG_CO"
 )
 
+# Kinship terms the models misread (10/12/2026: "thông gia" was taken as a blood relation and the
+# marriage wrongly called forbidden). Word meanings only, not legal basis.
+KINSHIP_TERMS = (
+    "Nghĩa của một số từ chỉ quan hệ gia đình (chỉ là nghĩa từ, không phải căn cứ pháp lý):\n"
+    "- Thông gia: quan hệ giữa cha mẹ (và họ hàng) hai bên vợ chồng với nhau. Việc là thông gia tự nó không "
+    "tạo ra quan hệ huyết thống hay quan hệ họ hàng giữa con cháu hai bên.\n"
+    "- Chị em dâu, anh em rể (cọc chèo): những người cùng làm dâu hoặc cùng làm rể một nhà; không có quan hệ "
+    "huyết thống với nhau chỉ vì quan hệ này.\n"
+    "- Con dâu, con rể: vợ của con trai, chồng của con gái.\n"
+    "- Con riêng: con của vợ hoặc chồng với người khác, không phải con chung của hai vợ chồng.\n"
+    "- Cha dượng, mẹ kế: chồng của mẹ, vợ của cha; không phải cha mẹ đẻ.\n"
+    "- Anh, chị, em họ: con của anh, chị, em ruột của cha hoặc mẹ (con chú, con bác, con cô, con cậu, con dì).\n"
+)
+
 ISSUES_SYSTEM = (
     "Bạn là trợ lý pháp lý về Hôn nhân và gia đình Việt Nam. Từ câu hỏi, các dữ kiện và danh sách Điều "
     "luật đã tìm được (chỉ có tên Điều), hãy xác định các vấn đề pháp lý cần giải quyết.\n"
@@ -36,13 +50,15 @@ ISSUES_SYSTEM = (
     "\"tiền mua nhà là tiền chung hay tiền riêng\"). Để danh sách rỗng nếu không thiếu gì quan trọng.\n"
     "4. truy_van_bo_sung: nếu doi_chieu có dòng THIẾU, viết MỘT truy vấn tìm kiếm ngắn bằng thuật ngữ "
     "pháp lý cho loại quy định thiếu quan trọng nhất; nếu không dòng nào THIẾU, để null.\n"
-    "5. Không trả lời câu hỏi, không kết luận."
+    "5. Không trả lời câu hỏi, không kết luận.\n"
+    + KINSHIP_TERMS
 )
 
 ANALYSIS_SYSTEM = ANSWER_SYSTEM + (
     "\nCách trình bày:\n"
     "8. Nếu phần DỮ KIỆN ghi \"Không có dữ kiện riêng\", trả lời ngắn gọn, trực tiếp, KHÔNG dùng các mục "
-    "ở quy tắc 9.\n"
+    "ở quy tắc 9, nhưng vẫn nêu đủ các điều kiện, ngoại lệ (\"nhưng\", \"trừ trường hợp\") của quy định "
+    "được trích có liên quan đến câu hỏi.\n"
     "9. Nếu có dữ kiện, trình bày theo các mục in đậm, đúng thứ tự: **Dữ kiện**, **Vấn đề pháp lý**, "
     "**Quy định áp dụng**, **Phân tích**, **Kết luận và hướng xử lý**. Mục Quy định áp dụng nêu nội "
     "dung quy định kèm mã trích dẫn. Nếu không có phần VẤN ĐỀ PHÁP LÝ, tự nêu vấn đề từ câu hỏi.\n"
@@ -51,7 +67,12 @@ ANALYSIS_SYSTEM = ANSWER_SYSTEM + (
     "riêng của chồng, ...\"), không viết dấu \"…\" sau chữ \"Nếu\". Kết thúc bằng một câu đề nghị người "
     "dùng cho biết các dữ kiện còn thiếu.\n"
     "11. Vấn đề nào ngữ cảnh không có căn cứ thì nói rõ chưa tìm thấy quy định cho vấn đề đó, không suy đoán.\n"
-    "12. DỮ KIỆN, VẤN ĐỀ PHÁP LÝ và THIẾU DỮ KIỆN chỉ để định hướng; mọi căn cứ pháp lý chỉ lấy từ NGỮ CẢNH."
+    "12. DỮ KIỆN, VẤN ĐỀ PHÁP LÝ và THIẾU DỮ KIỆN chỉ để định hướng; mọi căn cứ pháp lý chỉ lấy từ NGỮ CẢNH.\n"
+    # 10/12/2026: Điều 31 (sole home owned by one spouse) was read as "needs the other spouse's consent" 3/3 times
+    "13. Khi một quy định gồm quy tắc chung và câu \"Trong trường hợp...\" (hoặc \"trừ trường hợp...\") dành "
+    "riêng cho một tình huống, xác định tình huống trong câu hỏi thuộc vế nào. Nếu thuộc đúng trường hợp "
+    "riêng thì áp dụng vế riêng đó thay cho quy tắc chung, không cộng gộp hai vế.\n"
+    + KINSHIP_TERMS
 )
 
 

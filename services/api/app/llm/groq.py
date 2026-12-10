@@ -1,7 +1,8 @@
 """Groq adapter over its OpenAI-compatible REST API using httpx (no SDK), mirroring `gemini.py` (D-23).
 
 Used for `openai/gpt-oss-120b`. It is a reasoning model: only `content` is kept, the separate `reasoning` field is dropped,
-and `reasoning_effort` is set to "low" to keep latency and token use (free tier: 8000 tokens/minute) down.
+and `reasoning_effort` defaults to "low" to keep latency and token use (free tier: 8000 tokens/minute) down;
+the answer chain uses `GROQ_REASONING_EFFORT_ANSWER` (default "medium", D-25).
 The key is sent in the `Authorization` header only; error messages never contain it.
 """
 from __future__ import annotations
@@ -37,9 +38,11 @@ class GroqProvider:
         *,
         base_url: str,
         timeout_s: float,
+        reasoning_effort: str = "low",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._key = api_key
+        self._effort = reasoning_effort
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._client = httpx.AsyncClient(
             transport=transport,
@@ -55,16 +58,15 @@ class GroqProvider:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._key.get_secret_value()}", "Content-Type": "application/json"}
 
-    @staticmethod
     def _body(
-        model: str, messages: list[Message], system: str | None, temperature: float,
+        self, model: str, messages: list[Message], system: str | None, temperature: float,
         max_output_tokens: int | None, stream: bool,
     ) -> dict[str, Any]:
         msgs = [{"role": "system", "content": system}] if system is not None else []
         msgs += [{"role": "assistant" if m.role == "model" else "user", "content": m.text} for m in messages]
         body: dict[str, Any] = {
             "model": model, "messages": msgs, "temperature": temperature,
-            "reasoning_effort": "low", "stream": stream,
+            "reasoning_effort": self._effort, "stream": stream,
         }
         if max_output_tokens is not None:
             body["max_completion_tokens"] = max_output_tokens

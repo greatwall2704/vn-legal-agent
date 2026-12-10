@@ -47,15 +47,17 @@ def make_provider(settings: Settings) -> LLMProvider:
         settings.gemini_api_key.get_secret_value(),
     )
 
-@lru_cache(maxsize=1)
-def _groq_provider(base_url: str, timeout_s: float, api_key: str) -> GroqProvider:
-    return GroqProvider(SecretStr(api_key), base_url=base_url, timeout_s=timeout_s)
+@lru_cache(maxsize=2)
+def _groq_provider(base_url: str, timeout_s: float, api_key: str, reasoning_effort: str) -> GroqProvider:
+    return GroqProvider(SecretStr(api_key), base_url=base_url, timeout_s=timeout_s, reasoning_effort=reasoning_effort)
 
-def make_model_providers(settings: Settings) -> dict[str, LLMProvider]:
+def make_model_providers(settings: Settings, reasoning_effort: str = "low") -> dict[str, LLMProvider]:
     """Per-model overrides of `make_provider` (D-23): Groq models go to Groq. None in fake mode."""
     if settings.llm_provider == "fake":
         return {}
-    groq = _groq_provider(settings.groq_base_url, settings.llm_timeout_s, settings.groq_api_key.get_secret_value())
+    groq = _groq_provider(
+        settings.groq_base_url, settings.llm_timeout_s, settings.groq_api_key.get_secret_value(), reasoning_effort
+    )
     return {m.strip(): groq for m in settings.llm_groq_models.split(",") if m.strip()}
 
 def make_ledger(settings: Settings) -> CallLedger:
@@ -74,7 +76,7 @@ def make_chains(settings: Settings) -> tuple[FallbackChain, FallbackChain]:
     ledger = make_ledger(settings)
     counter = make_counter(settings, ledger)
     tz = ZoneInfo(settings.llm_quota_timezone)
-    providers = make_model_providers(settings)
+    providers = make_model_providers(settings, settings.groq_reasoning_effort_answer)  # rewrite is not on Groq
     viet_lai = FallbackChain(
         provider, [settings.llm_model_light], counter, ledger, buoc="viet_lai", quota_tz=tz, providers=providers
     )
